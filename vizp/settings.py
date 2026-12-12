@@ -1,0 +1,417 @@
+"""Настройки, доступные по F1 во время работы vizp."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar
+
+from .render import (
+    DEFAULT_CHARSET,
+    DEFAULT_TRAIL,
+    GRADIENTS,
+    LINE_STYLES,
+    MAX_TRAIL,
+    TRAIL_DECAY_DEFAULT,
+    parse_color,
+)
+
+SENSITIVITY_MIN = -20.0
+SENSITIVITY_MAX = 20.0
+SMOOTH_STEP = 0.1
+DECAY_STEP = 0.05
+FPS_OPTIONS = (30, 60, 90, 120, 144)
+CHARSET_OPTIONS = ("blocks", "ascii")
+GRADIENT_OPTIONS = GRADIENTS
+PANEL_WIDTH = 58
+PANEL_HEIGHT = 12
+PANEL_LABEL_WIDTH = 21
+
+GRADIENT_LABELS = {
+    "none": "none / нет",
+    "vertical": "vert. mirror / верт.",
+    "horizontal": "horizontal / гориз.",
+    "horizontal-mirror": "horiz. mirror / гориз. зерк.",
+}
+CHARSET_LABELS = {"blocks": "blocks / блоки", "ascii": "ascii / ASCII"}
+LINE_LABELS = {"full": "full / полная", "thin": "thin / тонкая"}
+COLOR_LABELS = {
+    "auto": "auto / авто",
+    "cyan": "cyan / циан",
+    "green": "green / зелёный",
+    "blue": "blue / синий",
+    "magenta": "magenta / пурпурный",
+    "yellow": "yellow / жёлтый",
+    "white": "white / белый",
+    "orange": "orange / оранжевый",
+    "purple": "purple / фиолетовый",
+    "pink": "pink / розовый",
+    "teal": "teal / бирюзовый",
+    "lime": "lime / лайм",
+    "gray": "gray / серый",
+}
+COLOR_OPTIONS = tuple(COLOR_LABELS)
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
+
+
+def config_path() -> Path:
+    """Путь к JSON с настройками: VIZP_CONFIG или XDG config."""
+    override = os.environ.get("VIZP_CONFIG")
+    if override:
+        return Path(override).expanduser()
+    root = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(root) if root else Path.home() / ".config"
+    return base / "vizp" / "settings.json"
+
+
+def load_settings(path: Path | str | None = None) -> RuntimeSettings:
+    target = Path(path) if path is not None else config_path()
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return RuntimeSettings()
+    if not isinstance(data, dict):
+        return RuntimeSettings()
+    return RuntimeSettings.from_mapping(data)
+
+
+def save_settings(settings: RuntimeSettings, path: Path | str | None = None) -> bool:
+    target = Path(path) if path is not None else config_path()
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(target.name + ".tmp")
+        temporary.write_text(
+            json.dumps({"version": 1, **settings.to_mapping()}, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(temporary, target)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def explicit_options(argv: list[str]) -> set[str]:
+    """Имена явно переданных длинных CLI-опций."""
+    result: set[str] = set()
+    for token in argv:
+        if token.startswith("--"):
+            result.add(token.split("=", 1)[0])
+    return result
+
+
+def apply_saved_settings(args, saved: RuntimeSettings, explicit: set[str]) -> None:
+    """Применяет сохранённые настройки к аргументам, не перекрывая явный CLI."""
+    if "--sensitivity" not in explicit:
+        args.sensitivity = saved.sensitivity
+    if "--smooth" not in explicit:
+        args.smooth = saved.smooth
+    if "--trail" not in explicit:
+        args.trail = saved.trail
+    if "--trail-decay" not in explicit:
+        args.trail_decay = saved.trail_decay
+    if "--gradient" not in explicit:
+        args.gradient = saved.gradient
+    if "--color" not in explicit:
+        args.color = saved.color_label
+    if "--ascii" not in explicit:
+        args.ascii = saved.charset == "ascii"
+    if "--line" not in explicit:
+        args.line = saved.line_style
+    if "--fps" not in explicit:
+        args.fps = saved.fps
+
+
+@dataclass
+class RuntimeSettings:
+    sensitivity: float = 0.0
+    smooth: float = 0.0
+    trail: int = DEFAULT_TRAIL
+    trail_decay: float = TRAIL_DECAY_DEFAULT
+    gradient: str = "none"
+    color_label: str = "auto"
+    color_rgb: tuple[int, int, int] | None = None
+    charset: str = DEFAULT_CHARSET
+    line_style: str = "full"
+    fps: int = 144
+
+    @classmethod
+    def from_args(cls, args) -> RuntimeSettings:
+        label = str(getattr(args, "color", "auto") or "auto")
+        rgb = getattr(args, "color_rgb", None)
+        line_style = str(getattr(args, "line", "full") or "full")
+        if line_style not in LINE_STYLES:
+            line_style = "full"
+        return cls(
+            sensitivity=float(getattr(args, "sensitivity", 0.0)),
+            smooth=float(getattr(args, "smooth", 0.0)),
+            trail=int(getattr(args, "trail", DEFAULT_TRAIL)),
+            trail_decay=float(getattr(args, "trail_decay", TRAIL_DECAY_DEFAULT)),
+            gradient=str(getattr(args, "gradient", "none") or "none"),
+            color_label=label,
+            color_rgb=rgb,
+            charset="ascii" if bool(getattr(args, "ascii", False)) else "blocks",
+            line_style=line_style,
+            fps=max(1, int(getattr(args, "fps", 144))),
+        )
+
+    @classmethod
+    def from_mapping(cls, data: dict) -> RuntimeSettings:
+        """Восстанавливает настройки из JSON, мягко исправляя значения."""
+
+        def number(value, low: float, high: float, default: float) -> float:
+            try:
+                result = float(value)
+            except (TypeError, ValueError):
+                return default
+            if not math.isfinite(result):
+                return default
+            return _clamp(result, low, high)
+
+        try:
+            trail = int(data.get("trail", DEFAULT_TRAIL))
+        except (TypeError, ValueError):
+            trail = DEFAULT_TRAIL
+        trail = int(_clamp(trail, 0, MAX_TRAIL))
+        try:
+            fps = int(data.get("fps", 144))
+        except (TypeError, ValueError):
+            fps = 144
+        fps = int(_clamp(fps, 1, 1000))
+
+        gradient = str(data.get("gradient", "none") or "none")
+        if gradient not in GRADIENT_OPTIONS:
+            gradient = "none"
+        charset = str(data.get("charset", DEFAULT_CHARSET) or DEFAULT_CHARSET)
+        if charset not in CHARSET_OPTIONS:
+            charset = DEFAULT_CHARSET
+        line_style = str(data.get("line", "full") or "full")
+        if line_style not in LINE_STYLES:
+            line_style = "full"
+        label = str(data.get("color", "auto") or "auto")
+        try:
+            rgb = parse_color(label)
+        except ValueError:
+            label = "auto"
+            rgb = None
+        return cls(
+            sensitivity=number(data.get("sensitivity"), SENSITIVITY_MIN, SENSITIVITY_MAX, 0.0),
+            smooth=number(data.get("smooth"), 0.0, 1.0, 0.0),
+            trail=trail,
+            trail_decay=number(
+                data.get("trail_decay"),
+                0.0,
+                1.0,
+                TRAIL_DECAY_DEFAULT,
+            ),
+            gradient=gradient,
+            color_label=label,
+            color_rgb=rgb,
+            charset=charset,
+            line_style=line_style,
+            fps=fps,
+        )
+
+    def to_mapping(self) -> dict:
+        return {
+            "sensitivity": self.sensitivity,
+            "smooth": self.smooth,
+            "trail": self.trail,
+            "trail_decay": self.trail_decay,
+            "gradient": self.gradient,
+            "color": self.color_label,
+            "charset": self.charset,
+            "line": self.line_style,
+            "fps": self.fps,
+        }
+
+
+class SettingsPanel:
+    """Полноэкранная панель настроек; открывается по F1, закрывается F1/Esc."""
+
+    def __init__(self) -> None:
+        self.selected = 0
+        self._items = 9
+
+    def handle(self, key: str, settings: RuntimeSettings) -> bool:
+        if key == "up":
+            self.selected = (self.selected - 1) % self._items
+            return True
+        if key == "down":
+            self.selected = (self.selected + 1) % self._items
+            return True
+        if key not in ("left", "right"):
+            return False
+        direction = -1 if key == "left" else 1
+        self._adjust(direction, settings)
+        return True
+
+    def _adjust(self, direction: int, settings: RuntimeSettings) -> None:
+        index = self.selected
+        if index == 0:
+            settings.sensitivity = _clamp(
+                round(settings.sensitivity + direction, 0),
+                SENSITIVITY_MIN,
+                SENSITIVITY_MAX,
+            )
+        elif index == 1:
+            settings.smooth = _clamp(round(settings.smooth + direction * SMOOTH_STEP, 2), 0.0, 1.0)
+        elif index == 2:
+            settings.trail = int(_clamp(settings.trail + direction, 0, MAX_TRAIL))
+        elif index == 3:
+            settings.trail_decay = _clamp(
+                round(settings.trail_decay + direction * DECAY_STEP, 2), 0.0, 1.0
+            )
+        elif index == 4:
+            current = (
+                GRADIENT_OPTIONS.index(settings.gradient)
+                if settings.gradient in GRADIENT_OPTIONS
+                else 0
+            )
+            settings.gradient = GRADIENT_OPTIONS[(current + direction) % len(GRADIENT_OPTIONS)]
+        elif index == 5:
+            current = (
+                COLOR_OPTIONS.index(settings.color_label)
+                if settings.color_label in COLOR_OPTIONS
+                else 0
+            )
+            settings.color_label = COLOR_OPTIONS[(current + direction) % len(COLOR_OPTIONS)]
+            settings.color_rgb = (
+                None if settings.color_label == "auto" else parse_color(settings.color_label)
+            )
+        elif index == 6:
+            current = (
+                CHARSET_OPTIONS.index(settings.charset)
+                if settings.charset in CHARSET_OPTIONS
+                else 0
+            )
+            settings.charset = CHARSET_OPTIONS[(current + direction) % len(CHARSET_OPTIONS)]
+        elif index == 7:
+            current = (
+                LINE_STYLES.index(settings.line_style) if settings.line_style in LINE_STYLES else 0
+            )
+            settings.line_style = LINE_STYLES[(current + direction) % len(LINE_STYLES)]
+        elif index == 8:
+            current = (
+                FPS_OPTIONS.index(settings.fps)
+                if settings.fps in FPS_OPTIONS
+                else len(FPS_OPTIONS) - 1
+            )
+            settings.fps = FPS_OPTIONS[(current + direction) % len(FPS_OPTIONS)]
+
+    def _rows(self, settings: RuntimeSettings) -> list[tuple[str, str]]:
+        color_label = COLOR_LABELS.get(settings.color_label, settings.color_label)
+        return [
+            ("Sensitivity / Чувств.", f"{settings.sensitivity:+g} dB"),
+            ("Smooth / Сглаж.", f"{settings.smooth:.1f}"),
+            ("Trails / Следы", str(settings.trail)),
+            ("Trail decay / Затух.", f"{settings.trail_decay:.2f}"),
+            ("Gradient / Градиент", GRADIENT_LABELS.get(settings.gradient, settings.gradient)),
+            ("Color / Цвет", color_label),
+            ("Symbols / Символы", CHARSET_LABELS.get(settings.charset, settings.charset)),
+            ("Line / Линия", LINE_LABELS.get(settings.line_style, settings.line_style)),
+            ("FPS / Частота", str(settings.fps)),
+        ]
+
+    @staticmethod
+    def bounds(width: int, height: int) -> tuple[int, int]:
+        """Размер компактной панели в левом верхнем углу."""
+        return min(PANEL_WIDTH, max(1, width)), min(PANEL_HEIGHT, max(1, height))
+
+    def render(
+        self,
+        terminal,
+        settings: RuntimeSettings,
+        color_sgr: bytes | None = None,
+    ) -> None:
+        width, height = terminal.size()
+        panel_width, panel_height = self.bounds(width, height)
+        if panel_width < 2 or panel_height < 1:
+            return
+        inner_width = panel_width - 2
+        title = " vizp settings / настройки vizp "
+        top = "┌" + title[:inner_width].ljust(inner_width, "─") + "┐"
+        bottom = "└" + "─" * inner_width + "┘"
+
+        lines: list[tuple[str, bool]] = [(top, False)]
+        for index, (label, value) in enumerate(self._rows(settings)):
+            marker = "> " if index == self.selected else "  "
+            text = f"{marker}{label:<{PANEL_LABEL_WIDTH}} {value}"
+            inner = text[:inner_width].ljust(inner_width)
+            lines.append((f"│{inner}│", index == self.selected))
+        hint = "↑↓/jk select · ←→/hl change · F1/Esc"
+        hint_inner = (" " + hint)[:inner_width].ljust(inner_width)
+        lines.append((f"│{hint_inner}│", False))
+        lines.append((bottom, False))
+
+        payload = bytearray(b"\x1b[0m")
+        for row, (line, selected) in enumerate(lines[:panel_height]):
+            payload.extend(f"\x1b[{row + 1};1H".encode("ascii"))
+            if selected:
+                payload.extend(b"\x1b[7m")
+            payload.extend(line.encode("utf-8"))
+            if selected:
+                payload.extend(b"\x1b[27m")
+        payload.extend(color_sgr if color_sgr is not None else b"\x1b[0m")
+        terminal.write(bytes(payload))
+
+
+class KeyParser:
+    """Разбирает F1, стрелки и одиночные клавиши из cbreak-ввода."""
+
+    _SEQUENCES: ClassVar[dict[bytes, str]] = {
+        b"\x1bOP": "f1",
+        b"\x1b[11~": "f1",
+        b"\x1b[[A": "f1",
+        b"\x1b[A": "up",
+        b"\x1bOA": "up",
+        b"\x1b[B": "down",
+        b"\x1bOB": "down",
+        b"\x1b[C": "right",
+        b"\x1bOC": "right",
+        b"\x1b[D": "left",
+        b"\x1bOD": "left",
+    }
+    _CHARS: ClassVar[dict[bytes, str]] = {
+        b"j": "down",
+        b"k": "up",
+        b"h": "left",
+        b"l": "right",
+        b"\r": "enter",
+        b"\n": "enter",
+        b"q": "escape",
+    }
+
+    def __init__(self) -> None:
+        self._buffer = b""
+
+    def feed(self, data: bytes) -> list[str]:
+        self._buffer += data
+        keys: list[str] = []
+        while self._buffer:
+            matched = False
+            for sequence in sorted(self._SEQUENCES, key=len, reverse=True):
+                if self._buffer.startswith(sequence):
+                    keys.append(self._SEQUENCES[sequence])
+                    self._buffer = self._buffer[len(sequence) :]
+                    matched = True
+                    break
+            if matched:
+                continue
+            if len(self._buffer) == 1 and self._buffer == b"\x1b":
+                keys.append("escape")
+                self._buffer = b""
+                continue
+            if len(self._buffer) > 1 and any(
+                sequence.startswith(self._buffer) for sequence in self._SEQUENCES
+            ):
+                break
+            char = self._buffer[:1]
+            self._buffer = self._buffer[1:]
+            keys.append(self._CHARS.get(char, char.decode("utf-8", "ignore")))
+        return keys

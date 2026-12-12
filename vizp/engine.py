@@ -1,0 +1,130 @@
+"""Движок: независимый ритм записи строк истории (30 Гц по умолчанию)."""
+
+from __future__ import annotations
+
+import threading
+import time
+
+from .audio import STALE_SECONDS, SampleRing
+from .dsp import (
+    HISTORY_ROWS,
+    POINTS,
+    FrameBuilder,
+    HistoryBuffer,
+    HistorySnapshot,
+    RowSmoother,
+)
+
+HISTORY_HZ = 30.0
+
+
+class VisualizerEngine:
+    """Читает последние 6.25 мс из кольца и записывает строки в историю."""
+
+    def __init__(
+        self,
+        ring: SampleRing | None,
+        sample_rate: int = 48000,
+        history_hz: float = HISTORY_HZ,
+        stale_after: float = STALE_SECONDS,
+        smooth: float = 0.0,
+    ) -> None:
+        if history_hz <= 0:
+            raise ValueError("history_hz должен быть положительным")
+        self._ring = ring
+        self._history_hz = float(history_hz)
+        self._stale_after = max(0.0, float(stale_after))
+        self._builder = FrameBuilder(sample_rate)
+        self._history = HistoryBuffer(HISTORY_ROWS)
+        self._smoother = RowSmoother(smooth)
+        self._last_tick_at = 0.0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+        self._last_row_at = 0.0
+        self._error: str | None = None
+
+    def tick(self, now: float | None = None) -> HistorySnapshot:
+        moment = time.monotonic() if now is None else float(now)
+        row: list[float] | None = None
+        ring = self._ring
+        if ring is not None:
+            last_chunk = ring.last_chunk_at
+            if (
+                last_chunk > 0.0
+                and moment - last_chunk <= self._stale_after
+                and ring.count >= self._builder.window_len
+            ):
+                row = self._builder.build(ring.read_last(self._builder.window_len))
+        if row is None:
+            row = [0.0] * POINTS
+        dt = moment - self._last_tick_at if self._last_tick_at > 0.0 else 1.0 / self._history_hz
+        row = self._smoother.apply(row, dt)
+        with self._lock:
+            self._history.push(row)
+            self._last_row_at = moment
+            self._last_tick_at = moment
+            return self._history.snapshot()
+
+    def snapshot(self) -> HistorySnapshot:
+        with self._lock:
+            return self._history.snapshot()
+
+    def reset(self) -> None:
+        with self._lock:
+            self._history.reset()
+            self._smoother.reset()
+            self._last_tick_at = 0.0
+
+    def set_smooth(self, smooth: float) -> None:
+        with self._lock:
+            self._smoother.set_smooth(smooth)
+
+    @property
+    def builder(self) -> FrameBuilder:
+        return self._builder
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._stop.clear()
+        with self._lock:
+            self._error = None
+        self._thread = threading.Thread(target=self._run, name="vizp-engine", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        interval = 1.0 / self._history_hz
+        deadline = time.monotonic()
+        while not self._stop.is_set():
+            now = time.monotonic()
+            if now >= deadline:
+                try:
+                    self.tick(now)
+                except Exception as error:
+                    with self._lock:
+                        self._error = str(error)
+                    return
+                deadline += interval
+                if deadline < now - interval:
+                    deadline = now + interval
+            wait = deadline - time.monotonic()
+            if wait > 0.0:
+                self._stop.wait(min(wait, interval))
+
+    def stop(self) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout=1.0)
+        self._thread = None
+
+    @property
+    def last_row_at(self) -> float:
+        with self._lock:
+            return self._last_row_at
+
+    @property
+    def error(self) -> str | None:
+        with self._lock:
+            return self._error
