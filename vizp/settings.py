@@ -16,6 +16,7 @@ from .render import (
     LINE_STYLES,
     MAX_TRAIL,
     TRAIL_DECAY_DEFAULT,
+    VISUAL_STYLES,
     parse_color,
 )
 
@@ -27,7 +28,7 @@ FPS_OPTIONS = (30, 60, 90, 120, 144)
 CHARSET_OPTIONS = ("blocks", "ascii")
 GRADIENT_OPTIONS = GRADIENTS
 PANEL_WIDTH = 58
-PANEL_HEIGHT = 12
+PANEL_HEIGHT = 13
 PANEL_LABEL_WIDTH = 21
 
 GRADIENT_LABELS = {
@@ -38,6 +39,13 @@ GRADIENT_LABELS = {
 }
 CHARSET_LABELS = {"blocks": "blocks / блоки", "ascii": "ascii / ASCII"}
 LINE_LABELS = {"full": "full / полная", "thin": "thin / тонкая"}
+STYLE_LABELS = {
+    "wave": "wave / волна",
+    "bars": "bars / столбцы",
+    "radial": "radial / круг",
+    "dots": "dots / точки",
+    "waterfall": "waterfall / водопад",
+}
 COLOR_LABELS = {
     "auto": "auto / авто",
     "cyan": "cyan / циан",
@@ -123,6 +131,8 @@ def apply_saved_settings(args, saved: RuntimeSettings, explicit: set[str]) -> No
         args.ascii = saved.charset == "ascii"
     if "--line" not in explicit:
         args.line = saved.line_style
+    if "--style" not in explicit:
+        args.style = saved.style
     if "--fps" not in explicit:
         args.fps = saved.fps
 
@@ -138,6 +148,7 @@ class RuntimeSettings:
     color_rgb: tuple[int, int, int] | None = None
     charset: str = DEFAULT_CHARSET
     line_style: str = "full"
+    style: str = "wave"
     fps: int = 144
 
     @classmethod
@@ -147,6 +158,9 @@ class RuntimeSettings:
         line_style = str(getattr(args, "line", "full") or "full")
         if line_style not in LINE_STYLES:
             line_style = "full"
+        style = str(getattr(args, "style", "wave") or "wave")
+        if style not in VISUAL_STYLES:
+            style = "wave"
         return cls(
             sensitivity=float(getattr(args, "sensitivity", 0.0)),
             smooth=float(getattr(args, "smooth", 0.0)),
@@ -157,6 +171,7 @@ class RuntimeSettings:
             color_rgb=rgb,
             charset="ascii" if bool(getattr(args, "ascii", False)) else "blocks",
             line_style=line_style,
+            style=style,
             fps=max(1, int(getattr(args, "fps", 144))),
         )
 
@@ -193,6 +208,9 @@ class RuntimeSettings:
         line_style = str(data.get("line", "full") or "full")
         if line_style not in LINE_STYLES:
             line_style = "full"
+        style = str(data.get("style", "wave") or "wave")
+        if style not in VISUAL_STYLES:
+            style = "wave"
         label = str(data.get("color", "auto") or "auto")
         try:
             rgb = parse_color(label)
@@ -214,6 +232,7 @@ class RuntimeSettings:
             color_rgb=rgb,
             charset=charset,
             line_style=line_style,
+            style=style,
             fps=fps,
         )
 
@@ -227,6 +246,7 @@ class RuntimeSettings:
             "color": self.color_label,
             "charset": self.charset,
             "line": self.line_style,
+            "style": self.style,
             "fps": self.fps,
         }
 
@@ -236,7 +256,7 @@ class SettingsPanel:
 
     def __init__(self) -> None:
         self.selected = 0
-        self._items = 9
+        self._items = 10
 
     def handle(self, key: str, settings: RuntimeSettings) -> bool:
         if key == "up":
@@ -297,6 +317,9 @@ class SettingsPanel:
             )
             settings.line_style = LINE_STYLES[(current + direction) % len(LINE_STYLES)]
         elif index == 8:
+            current = VISUAL_STYLES.index(settings.style) if settings.style in VISUAL_STYLES else 0
+            settings.style = VISUAL_STYLES[(current + direction) % len(VISUAL_STYLES)]
+        elif index == 9:
             current = (
                 FPS_OPTIONS.index(settings.fps)
                 if settings.fps in FPS_OPTIONS
@@ -315,6 +338,7 @@ class SettingsPanel:
             ("Color / Цвет", color_label),
             ("Symbols / Символы", CHARSET_LABELS.get(settings.charset, settings.charset)),
             ("Line / Линия", LINE_LABELS.get(settings.line_style, settings.line_style)),
+            ("Visual / Вид", STYLE_LABELS.get(settings.style, settings.style)),
             ("FPS / Частота", str(settings.fps)),
         ]
 
@@ -344,7 +368,7 @@ class SettingsPanel:
             text = f"{marker}{label:<{PANEL_LABEL_WIDTH}} {value}"
             inner = text[:inner_width].ljust(inner_width)
             lines.append((f"│{inner}│", index == self.selected))
-        hint = "↑↓/jk select · ←→/hl change · F1/Esc"
+        hint = "↑↓/jk select · ←→/hl change · F2 style · F1/Esc"
         hint_inner = (" " + hint)[:inner_width].ljust(inner_width)
         lines.append((f"│{hint_inner}│", False))
         lines.append((bottom, False))
@@ -368,6 +392,9 @@ class KeyParser:
         b"\x1bOP": "f1",
         b"\x1b[11~": "f1",
         b"\x1b[[A": "f1",
+        b"\x1bOQ": "f2",
+        b"\x1b[12~": "f2",
+        b"\x1b[[B": "f2",
         b"\x1b[A": "up",
         b"\x1bOA": "up",
         b"\x1b[B": "down",

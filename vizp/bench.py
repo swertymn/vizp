@@ -78,6 +78,7 @@ def _free_running(
     smooth: float = 0.0,
     gradient: str = "none",
     line_style: str = "full",
+    style: str = "wave",
 ) -> dict[str, float]:
     history = HistoryBuffer(HISTORY_ROWS)
     smoother = RowSmoother(smooth)
@@ -99,6 +100,7 @@ def _free_running(
             trail=trail,
             trail_decay=trail_decay,
             line_style=line_style,
+            style=style,
         )
         screen.draw(frame, hue_at(t))
         durations.append(time.perf_counter() - started)
@@ -129,6 +131,7 @@ def _paced(
     smooth: float = 0.0,
     gradient: str = "none",
     line_style: str = "full",
+    style: str = "wave",
 ) -> dict[str, object]:
     period = 1.0 / fps
     frames = max(2, int(seconds * fps))
@@ -161,6 +164,7 @@ def _paced(
             trail=trail,
             trail_decay=trail_decay,
             line_style=line_style,
+            style=style,
         )
         screen.draw(frame, hue_at(t))
         render_times.append(time.perf_counter() - before)
@@ -212,6 +216,7 @@ def run_benchmark(args) -> int:
     smooth = float(getattr(args, "smooth", 0.0))
     gradient = str(getattr(args, "gradient", "none") or "none")
     line_style = str(getattr(args, "line", "full") or "full")
+    style = str(getattr(args, "style", "wave") or "wave")
 
     gc.collect()
     free = _free_running(
@@ -227,6 +232,7 @@ def run_benchmark(args) -> int:
         smooth,
         gradient,
         line_style,
+        style,
     )
     paced = _paced(
         seconds,
@@ -242,6 +248,7 @@ def run_benchmark(args) -> int:
         smooth,
         gradient,
         line_style,
+        style,
     )
     budget_ms = 1000.0 / fps
     target_fps = fps
@@ -258,7 +265,8 @@ def run_benchmark(args) -> int:
         f"цвет: {getattr(args, 'color', 'auto')}, "
         f"чувствительность: {sensitivity_db:g} дБ, smooth: {smooth:g}, "
         f"trail-decay: {trail_decay:g}, градиент: {gradient}, "
-        f"линия: {line_style}, цель: {fps} FPS, длительность: {seconds:.1f} с"
+        f"линия: {line_style}, стиль: {style}, "
+        f"цель: {fps} FPS, длительность: {seconds:.1f} с"
     )
     print(
         f"  интервалы: среднее {paced['interval_mean']:.3f} мс, "

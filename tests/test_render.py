@@ -16,12 +16,14 @@ from vizp.render import (
     MAX_TRAIL,
     RAMP,
     TRAIL_DECAY_DEFAULT,
+    VISUAL_STYLES,
     AnsiScreen,
     AsciiFrame,
     amplitude_cells,
     axis_row,
     hue_at,
     hue_to_rgb,
+    next_visual_style,
     parse_color,
     render_frame,
 )
@@ -136,6 +138,50 @@ def test_thin_line_is_ignored_for_ascii() -> None:
 def test_unknown_line_style_is_rejected() -> None:
     with pytest.raises(ValueError):
         render_frame(history_with(0, signal()), 40, 12, line_style="double")
+
+
+@pytest.mark.parametrize("style", VISUAL_STYLES)
+def test_visual_styles_render_ascii_frames(style: str) -> None:
+    frame = render_frame(
+        history_with(0, signal(0.6)),
+        80,
+        24,
+        charset="ascii",
+        style=style,
+    )
+    assert frame.width == 80
+    assert frame.height == 24
+    assert len(frame.data) == 80 * 24
+    assert set(frame.data) <= set(RAMP)
+    assert frame.data.strip()
+
+
+def test_visual_styles_are_distinct() -> None:
+    history = [
+        signal(0.7),
+        [math.sin(i / 4.0) * 0.6 for i in range(POINTS)],
+        signal(-0.45),
+        [math.cos(i / 3.0) * 0.4 for i in range(POINTS)],
+    ] + [zeros() for _ in range(HISTORY_ROWS - 4)]
+    frames = {
+        style: render_frame(history, 80, 24, charset="ascii", style=style).data
+        for style in VISUAL_STYLES
+    }
+    assert len(set(frames.values())) == len(VISUAL_STYLES)
+
+
+def test_next_visual_style_cycles() -> None:
+    assert next_visual_style("wave") == "bars"
+    assert next_visual_style("bars") == "radial"
+    assert next_visual_style("radial") == "dots"
+    assert next_visual_style("dots") == "waterfall"
+    assert next_visual_style("waterfall") == "wave"
+    assert next_visual_style("unknown") == "wave"
+
+
+def test_unknown_visual_style_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        render_frame(history_with(0, signal()), 40, 12, style="spectrum")
 
 
 def test_history_is_attenuated() -> None:

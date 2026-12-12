@@ -174,6 +174,19 @@ def test_app_runs_resizes_and_exits_on_sigint() -> None:
             os.write(master, b"\x1bOP")  # F1 closes settings
             time.sleep(0.2)
 
+            os.write(master, b"\x1bOQ")  # F2: wave -> bars
+            style_value = None
+            deadline = time.monotonic() + 3.0
+            while time.monotonic() < deadline:
+                try:
+                    style_value = json.loads(config_path.read_text(encoding="utf-8")).get("style")
+                except (OSError, ValueError):
+                    style_value = None
+                if style_value == "bars":
+                    break
+                time.sleep(0.02)
+            assert style_value == "bars"
+
             before_resize = sum(len(chunk) for chunk in chunks)
             _set_pty_size(master, 24, 80)
             os.kill(process.pid, signal.SIGWINCH)

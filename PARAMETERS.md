@@ -23,6 +23,7 @@
 | `--no-color` | выкл. | Отключить ANSI-цвет; несовместим с `--color` |
 | `--ascii` | выкл. | ASCII-символы вместо блоков `░▒▓█` |
 | `--line STYLE` | `full` | Стиль линии: `full`/`thin` (`▀`/`▄`, только blocks) |
+| `--style STYLE` | `wave` | Визуализация: wave/bars/radial/dots/waterfall |
 | `--benchmark` | выкл. | Headless-бенчмарк без аудио и терминала |
 | `--seconds SEC` | `10` | Длительность бенчмарка, > 0 |
 | `--width W` | `160` | Ширина кадра для бенчмарка |
@@ -49,6 +50,8 @@ vizp --no-color --sensitivity 5 --trail-decay 0.8
 vizp --color '#ff7a00'
 vizp --color 190
 vizp --line thin
+vizp --style bars
+vizp --style waterfall
 vizp --ascii --fps 60
 vizp --benchmark --seconds 60
 ```
@@ -115,7 +118,9 @@ vizp --benchmark --seconds 60
 Также работают `j/k/h/l`.
 
 В панели доступны: чувствительность, сглаживание, число следов, затухание,
-градиент, цвет, набор символов, стиль линии и FPS. Каждое изменение сразу
+градиент, цвет, набор символов, стиль линии, визуальный стиль и FPS.
+`F2` переключает визуальный стиль по кругу и сохраняет его в конфиг.
+Каждое изменение сразу
 применяется к текущей сессии и сохраняется в JSON-конфиг, поэтому действует и
 при следующем запуске. Явно переданные CLI-флаги на текущий запуск имеют приоритет над
 сохранёнными значениями. Панель сохраняет снимок всех текущих настроек, включая
@@ -143,6 +148,7 @@ vizp --benchmark --seconds 60
   "color": "auto",
   "charset": "blocks",
   "line": "full",
+  "style": "wave",
   "fps": 144
 }
 ```
@@ -200,6 +206,7 @@ vizp --benchmark --seconds 60
 | `ASCII_RAMP` | `" .:-=+*#%@"` | ASCII-плотность |
 | `DEFAULT_CHARSET` | `"blocks"` | Режим символов по умолчанию |
 | `LINE_STYLES` | `full, thin` | Стили текущей линии |
+| `VISUAL_STYLES` | `wave, bars, radial, dots, waterfall` | Стили визуализации |
 | `GRADIENTS` | `none, vertical, horizontal, horizontal-mirror` | Режимы градиента |
 | `GRADIENT_SPREAD` | `100°` | Размах оттенка градиента |
 | `GRADIENT_BANDS` | `24` | Полос квантования по X |
@@ -297,10 +304,11 @@ vizp --benchmark --seconds 60
 | Функция/класс | Описание |
 |---|---|
 | `parse_color(value) -> tuple[int,int,int] \| None` | Разбор `--color`; `None` — auto |
-| `render_frame(history, width, height, sensitivity_db=0, charset="blocks", trail=16, trail_decay=0.5, line_style="full")` | История → `AsciiFrame` |
+| `render_frame(history, width, height, sensitivity_db=0, charset="blocks", trail=16, trail_decay=0.5, line_style="full", style="wave")` | История → `AsciiFrame` |
 | `AsciiFrame(width, height, data)` | Кадр; `.row(y)` — строка символов |
 | `hue_to_rgb(hue, lightness=0.45)` | HSL-оттенок → RGB |
 | `hue_at(elapsed, start=190)` | Оттенок с учётом времени |
+| `next_visual_style(style)` | Следующий стиль по кругу для F2 |
 | `amplitude_cells(height, sensitivity_db=0)` | Амплитуда в строках |
 | `axis_row(height)` | Позиция оси |
 | `AnsiScreen(output, color=True, fixed_rgb=None, gradient="none")` | Дифференциальный ANSI-вывод, цвет/градиент |
@@ -315,7 +323,7 @@ vizp --benchmark --seconds 60
 
 | Функция/класс | Описание |
 |---|---|
-| `RuntimeSettings` | Текущие настройки сессии (sensitivity, smooth, trail, decay, gradient, color, charset, line, fps) |
+| `RuntimeSettings` | Текущие настройки сессии (sensitivity, smooth, trail, decay, gradient, color, charset, line, style, fps) |
 | `RuntimeSettings.from_args(args)` | Начальные значения из CLI |
 | `SettingsPanel` | Компактная двуязычная панель F1 поверх визуализации |
 | `SettingsPanel.bounds(width, height)` | Размер панели с учётом терминала |
@@ -353,8 +361,8 @@ vizp --benchmark --seconds 60
 | Функция | Описание |
 |---|---|
 | `run_benchmark(args) -> int` | Headless-бенчмарк, печать отчёта |
-| `_free_running(width, height, fps, color, charset, trail, fixed_rgb, trail_decay, sensitivity_db, smooth, gradient, line_style)` | Замер без ожидания |
-| `_paced(seconds, width, height, fps, color, charset, trail, fixed_rgb, trail_decay, sensitivity_db, smooth, gradient, line_style)` | Замер с целевыми интервалами |
+| `_free_running(width, height, fps, color, charset, trail, fixed_rgb, trail_decay, sensitivity_db, smooth, gradient, line_style, style)` | Замер без ожидания |
+| `_paced(seconds, width, height, fps, color, charset, trail, fixed_rgb, trail_decay, sensitivity_db, smooth, gradient, line_style, style)` | Замер с целевыми интервалами |
 | `_synthetic_row(t)` | Синтетический сигнал |
 | `_percentile(values, fraction)` | p99 и другие перцентили |
 | `_rss_kb()` | Текущий RSS из `/proc/self/statm` |
@@ -390,6 +398,11 @@ vizp --benchmark --seconds 60
 - `--line thin` меняет только отрисовку текущей линии: полублоки дают вдвое
   больше вертикальных позиций. Следы, цвета и история не меняются.
 - В режиме `--ascii` стиль `thin` игнорируется, чтобы сохранить строгий ASCII.
+- `--style` меняет только способ отрисовки истории; чувствительность,
+  сглаживание, цвета и сохранение настроек общие для всех стилей.
+- `--line` влияет на стиль `wave`; остальные стили строят свою геометрию.
+- `F2` циклически переключает стили и сохраняет выбор; явный `--style`
+  перекрывает сохранённое значение на текущий запуск.
 - `--source` отключает автопоиск monitor-источника.
 - `--benchmark` не использует аудио и реальный терминал; параметры кадра
   задаются `--width`/`--height`.
@@ -403,7 +416,7 @@ vizp --benchmark --seconds 60
 
 ## 11. Проверки
 
-- `pytest`: 179 headless-тестов.
+- `pytest`: 188 headless-тестов.
 - `ruff check` и `ruff format --check` без ошибок.
 - `python -m compileall` без ошибок.
 - Все восемь примеров команд из задания запущены в PTY с поддельным
@@ -411,6 +424,7 @@ vizp --benchmark --seconds 60
 - Бенчмарк с новыми параметрами (`--sensitivity 6 --smooth 0.5
   --trail-decay 0.7 --trail 24 --color cyan`): 144.00 FPS, память +1.00 МБ.
 - `--line thin` на 160×48: 144.00 FPS, рендер в пределах бюджета.
+- Все пять стилей на 160×48 держат 144.00 FPS; самый тяжёлый — radial.
 - Установщик проверен во временном префиксе, включая путь с пробелами;
   `.deb` и переносимый архив собраны и распакованы.
 - Градиенты `vertical`, `horizontal`, `horizontal-mirror`: 144.00 FPS

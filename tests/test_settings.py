@@ -40,6 +40,7 @@ def test_runtime_settings_from_args() -> None:
         color_rgb=(0, 230, 255),
         ascii=True,
         line="thin",
+        style="radial",
         fps=60,
     )
     settings = RuntimeSettings.from_args(args)
@@ -52,6 +53,7 @@ def test_runtime_settings_from_args() -> None:
     assert settings.color_rgb == (0, 230, 255)
     assert settings.charset == "ascii"
     assert settings.line_style == "thin"
+    assert settings.style == "radial"
     assert settings.fps == 60
 
 
@@ -65,6 +67,7 @@ def test_runtime_settings_defaults() -> None:
     assert settings.color_rgb is None
     assert settings.charset == "blocks"
     assert settings.line_style == "full"
+    assert settings.style == "wave"
     assert settings.fps == 144
 
 
@@ -72,6 +75,8 @@ def test_key_parser_sequences() -> None:
     parser = KeyParser()
     assert parser.feed(b"\x1bOP") == ["f1"]
     assert parser.feed(b"\x1b[11~") == ["f1"]
+    assert parser.feed(b"\x1bOQ") == ["f2"]
+    assert parser.feed(b"\x1b[12~") == ["f2"]
     assert parser.feed(b"\x1b[A") == ["up"]
     assert parser.feed(b"\x1b[B\x1b[C\x1b[D") == ["down", "right", "left"]
     assert parser.feed(b"jkhl") == ["down", "up", "left", "right"]
@@ -128,6 +133,12 @@ def test_settings_panel_changes_values() -> None:
     assert settings.line_style == "full"
 
     panel.selected = 8
+    panel.handle("right", settings)
+    assert settings.style == "bars"
+    panel.handle("left", settings)
+    assert settings.style == "wave"
+
+    panel.selected = 9
     start = FPS_OPTIONS.index(settings.fps)
     panel.handle("left", settings)
     assert settings.fps == FPS_OPTIONS[(start - 1) % len(FPS_OPTIONS)]
@@ -166,6 +177,7 @@ def test_settings_roundtrip(tmp_path) -> None:
         color_rgb=(0, 230, 255),
         charset="ascii",
         line_style="thin",
+        style="bars",
         fps=60,
     )
     assert save_settings(settings, path)
@@ -179,6 +191,7 @@ def test_settings_roundtrip(tmp_path) -> None:
     assert loaded.color_rgb == (0, 230, 255)
     assert loaded.charset == "ascii"
     assert loaded.line_style == "thin"
+    assert loaded.style == "bars"
     assert loaded.fps == 60
 
 
@@ -204,6 +217,7 @@ def test_invalid_saved_values_are_clamped(tmp_path) -> None:
                 "color": "not-a-color",
                 "charset": "unicode",
                 "line": "diagonal",
+                "style": "spectrum",
                 "fps": 5000,
             }
         ),
@@ -218,6 +232,7 @@ def test_invalid_saved_values_are_clamped(tmp_path) -> None:
     assert loaded.color_label == "auto"
     assert loaded.charset == "blocks"
     assert loaded.line_style == "full"
+    assert loaded.style == "wave"
     assert loaded.fps == 1000
 
 
@@ -256,10 +271,28 @@ def test_explicit_line_overrides_saved_line() -> None:
         color="auto",
         ascii=False,
         line="full",
+        style="wave",
         fps=144,
     )
     apply_saved_settings(args, RuntimeSettings(line_style="thin"), {"--line"})
     assert args.line == "full"
+
+
+def test_explicit_style_overrides_saved_style() -> None:
+    args = SimpleNamespace(
+        sensitivity=0.0,
+        smooth=0.0,
+        trail=16,
+        trail_decay=0.5,
+        gradient="none",
+        color="auto",
+        ascii=False,
+        line="full",
+        style="wave",
+        fps=144,
+    )
+    apply_saved_settings(args, RuntimeSettings(style="bars"), {"--style"})
+    assert args.style == "wave"
 
 
 def test_explicit_color_overrides_saved_color() -> None:
@@ -328,6 +361,8 @@ def test_settings_panel_is_bilingual() -> None:
     assert "Trail decay / Затух." in text
     assert "Gradient / Градиент" in text
     assert "Line / Линия" in text
+    assert "Visual / Вид" in text
+    assert "wave / волна" in text
     assert "↑↓/jk select" in text
     assert "F1/Esc" in text
     assert b"\x1b[2J" not in terminal.payload

@@ -114,12 +114,14 @@ def test_help_lists_commands_and_examples(capsys) -> None:
     assert "--trail-decay" in output
     assert "--gradient" in output
     assert "--line" in output
+    assert "--style" in output
+    assert "F2" in output
     assert "F1" in output
     assert "English / Русский" in output
 
 
 def test_saved_settings_are_used_by_cli(capsys) -> None:
-    assert save_settings(RuntimeSettings(sensitivity=6.0, line_style="thin"))
+    assert save_settings(RuntimeSettings(sensitivity=6.0, line_style="thin", style="bars"))
     assert (
         cli.main(
             [
@@ -138,6 +140,7 @@ def test_saved_settings_are_used_by_cli(capsys) -> None:
     output = capsys.readouterr().out
     assert "чувствительность: 6" in output
     assert "линия: thin" in output
+    assert "стиль: bars" in output
 
 
 def test_gradient_argument_accepts_all_modes() -> None:
@@ -158,11 +161,13 @@ def test_new_arguments_defaults_and_parsing() -> None:
     assert defaults.trail_decay == TRAIL_DECAY_DEFAULT
     assert defaults.gradient == "none"
     assert defaults.line == "full"
+    assert defaults.style == "wave"
     parsed = parser.parse_args(["--sensitivity", "-3", "--smooth", "0.8", "--trail-decay", "0.7"])
     assert parsed.sensitivity == -3.0
     assert parsed.smooth == 0.8
     assert parsed.trail_decay == 0.7
     assert parser.parse_args(["--line", "thin"]).line == "thin"
+    assert parser.parse_args(["--style", "dots"]).style == "dots"
 
 
 @pytest.mark.parametrize(

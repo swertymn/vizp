@@ -21,6 +21,7 @@ from .render import (
     LINE_STYLES,
     MAX_TRAIL,
     TRAIL_DECAY_DEFAULT,
+    VISUAL_STYLES,
     parse_color,
 )
 from .settings import (
@@ -53,14 +54,17 @@ def build_parser() -> argparse.ArgumentParser:
   vizp --trail 24 --trail-decay 0.7
   vizp --color cyan --smooth 0.6 --trail 20
   vizp --line thin
+  vizp --style bars
   vizp --ascii --fps 60
   vizp --benchmark --seconds 60
 
 F1 во время работы открывает настройки в программе
-(English / Русский). В самой визуализации подсказки нет.
-Изменения сохраняются в $XDG_CONFIG_HOME/vizp/settings.json
-(по умолчанию ~/.config/vizp/settings.json; путь можно задать
-через VIZP_CONFIG); явные CLI-параметры важнее.
+(English / Русский). F2 переключает стиль визуализации:
+wave, bars, radial, dots, waterfall. В самой визуализации
+подсказки нет. Изменения сохраняются в
+$XDG_CONFIG_HOME/vizp/settings.json (по умолчанию
+~/.config/vizp/settings.json; путь можно задать через
+VIZP_CONFIG); явные CLI-параметры важнее.
 
 Цвет: auto (hue-цикл), имя (red, green, blue, yellow, cyan, magenta,
 white, orange, purple, pink, teal, lime, gray), #RRGGBB, R,G,B
@@ -107,6 +111,13 @@ white, orange, purple, pink, teal, lime, gray), #RRGGBB, R,G,B
         default="full",
         metavar="STYLE",
         help="стиль текущей линии: full (█) или thin (▀/▄, только для blocks)",
+    )
+    parser.add_argument(
+        "--style",
+        choices=VISUAL_STYLES,
+        default="wave",
+        metavar="STYLE",
+        help="визуализация: wave, bars, radial, dots, waterfall (F2 переключает)",
     )
     parser.add_argument(
         "--trail",

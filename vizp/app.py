@@ -11,7 +11,7 @@ from dataclasses import replace
 
 from .audio import AudioUnavailable, CaptureSource, choose_monitor
 from .engine import VisualizerEngine
-from .render import AnsiScreen, AsciiFrame, hue_at, render_frame
+from .render import AnsiScreen, AsciiFrame, hue_at, next_visual_style, render_frame
 from .settings import (
     KeyParser,
     RuntimeSettings,
@@ -121,6 +121,16 @@ def _render_loop(
                         last_size = (0, 0)
                         last_color_step = None
                     continue
+                if key == "f2":
+                    settings.style = next_visual_style(settings.style)
+                    save_settings(settings)
+                    screen.force_repaint()
+                    last_frame = None
+                    last_version = -1
+                    last_size = (0, 0)
+                    last_color_step = None
+                    panel_dirty = panel_open
+                    continue
                 if panel_open:
                     if key in ("escape", "q"):
                         panel_open = False
@@ -158,6 +168,7 @@ def _render_loop(
                     trail=settings.trail,
                     trail_decay=settings.trail_decay,
                     line_style=settings.line_style,
+                    style=settings.style,
                 )
                 last_version = snapshot.version
                 last_size = (width, height)
