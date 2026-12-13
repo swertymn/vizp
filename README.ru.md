@@ -4,8 +4,7 @@
   <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-<!-- Демо-GIF: запустите ./scripts/record-demo.sh и раскомментируйте строку ниже. -->
-<!-- ![vizp demo](docs/demo.gif) -->
+![vizp demo](docs/demo.gif)
 
 # vizp — терминальный аудиовизуализатор
 

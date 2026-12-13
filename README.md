@@ -4,8 +4,7 @@
   <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-<!-- Demo GIF: run ./scripts/record-demo.sh, then uncomment the line below. -->
-<!-- ![vizp demo](docs/demo.gif) -->
+![vizp demo](docs/demo.gif)
 
 # vizp — terminal audio visualizer
 

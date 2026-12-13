@@ -42,7 +42,8 @@ mkdir -p "$(dirname -- "$OUT")"
 printf 'Запись демо. Включите музыку, дождитесь красивого кадра и нажмите Ctrl+C в vizp.\n'
 printf 'После этого agg соберёт GIF: %s\n\n' "$OUT"
 
-asciinema rec --overwrite --idle-time-limit 2 --command "$CMD" "$CAST"
-agg "$CAST" "$OUT"
+asciinema rec --quiet --overwrite --cols 100 --rows 30 --idle-time-limit 2 \
+    --command "$CMD" "$CAST"
+agg --theme github-dark --fps-cap 20 "$CAST" "$OUT"
 
 printf '\nГотово: %s\n' "$OUT"

@@ -18,6 +18,8 @@
 - Лицензия MIT (`LICENSE`).
 - GitHub Actions CI: тесты и `ruff` на Python 3.10, 3.12 и 3.14.
 - `scripts/record-demo.sh` — запись демо-GIF через `asciinema` + `agg`.
+- `docs/demo.gif` — короткое демо визуализации (синтетический тестовый
+  сигнал; можно заменить записью с реальной музыкой).
 - `--sensitivity DB` — чувствительность визуализации в дБ, диапазон `-20..20`;
   использует `sensitivity_gain()` и `sensitivity_db` в `render_frame`.
 - `--smooth VALUE` — экспоненциальное сглаживание строк `0..1`
