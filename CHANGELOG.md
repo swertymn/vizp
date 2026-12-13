@@ -121,7 +121,7 @@
 - `--help` с командами, примерами и описанием форматов цвета.
 - 104 headless-теста и проверки `ruff`/`compileall`.
 - Документы проекта: `README.md`, `ARCHITECTURE.md`, `PARAMETERS.md`,
-  `WORKLOG.md`, `CHANGELOG.md`, `PROJECT.md`, `docs/`.
+  `CHANGELOG.md`, `docs/`.
 
 ### Изменено
 
