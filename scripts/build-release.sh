@@ -27,7 +27,7 @@ command -v ar >/dev/null 2>&1 || {
 
 mkdir -p "$DIST"
 STAGE="$DIST/vizp-$VERSION"
-TARBALL="$DIST/vizp-$VERSION.tar.gz"
+TARBALL="$DIST/vizp-$VERSION-linux.tar.gz"
 DEB="$DIST/vizp_${VERSION}_all.deb"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vizp-release.XXXXXX")"
 trap 'rm -rf "$WORK" "$STAGE"' EXIT
@@ -36,7 +36,7 @@ trap 'rm -rf "$WORK" "$STAGE"' EXIT
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp "$ROOT/install.sh" "$ROOT/pyproject.toml" "$ROOT/README.md" "$ROOT/README.ru.md" \
-    "$ROOT/INSTALL.md" "$ROOT/PARAMETERS.md" "$ROOT/CHANGELOG.md" "$STAGE/"
+    "$ROOT/INSTALL.md" "$ROOT/PARAMETERS.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" "$STAGE/"
 cp -a "$ROOT/vizp" "$STAGE/vizp"
 find "$STAGE/vizp" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$STAGE/vizp" \( -name '*.pyc' -o -name '*.pyo' \) -delete
@@ -51,7 +51,7 @@ find "$DATA_ROOT/opt/vizp/lib/vizp" -type d -name __pycache__ -prune -exec rm -r
 find "$DATA_ROOT/opt/vizp/lib/vizp" \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 cp "$ROOT/README.md" "$ROOT/README.ru.md" "$ROOT/INSTALL.md" "$ROOT/PARAMETERS.md" \
-    "$ROOT/CHANGELOG.md" "$DATA_ROOT/usr/share/doc/vizp/"
+    "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" "$DATA_ROOT/usr/share/doc/vizp/"
 
 cat >"$DATA_ROOT/usr/bin/vizp" <<'EOF'
 #!/bin/sh

@@ -331,5 +331,5 @@ FFmpeg (demux/decode)
 
 ---
 
-Дальше: [10-evidence-sources.md](10-evidence-sources.md) — откуда взялись
-числа и насколько им можно доверять.
+Сводная таблица параметров и допусков — в
+[08-parameters.md](08-parameters.md).

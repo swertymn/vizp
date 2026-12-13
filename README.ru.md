@@ -1,7 +1,11 @@
 <p align="center">
   <a href="README.md"><img src="https://img.shields.io/badge/English-EN-lightgrey?style=for-the-badge" alt="English"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/Russian-RU-blue?style=for-the-badge" alt="Russian"></a>
+  <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
+
+<!-- Демо-GIF: запустите ./scripts/record-demo.sh и раскомментируйте строку ниже. -->
+<!-- ![vizp demo](docs/demo.gif) -->
 
 # vizp — терминальный аудиовизуализатор
 
@@ -36,7 +40,7 @@
 Установка из переносимого архива:
 
 ```sh
-tar -xzf vizp-0.1.0.tar.gz
+tar -xzf vizp-0.1.0-linux.tar.gz
 cd vizp-0.1.0
 ./install.sh --install-deps
 vizp
@@ -152,3 +156,13 @@ vizp --source alsa_output.pci-0000_00_1b.0.analog-stereo.monitor
 ```
 
 Подробности установки, обновления и удаления — в [INSTALL.md](INSTALL.md).
+
+## Лицензия
+
+MIT. См. [LICENSE](LICENSE).
+
+---
+
+`vizp` — независимый проект, не связанный с Sony Interactive Entertainment,
+не одобренный и не спонсируемый ею. PSP — торговая марка Sony Interactive
+Entertainment. Оригинальные файлы прошивки, код и ассеты Sony не включены.

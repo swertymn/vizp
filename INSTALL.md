@@ -14,7 +14,7 @@ Python 3.10+ и инструменты PulseAudio/PipeWire (`parec` или `pw-r
 Из переносимого архива:
 
 ```sh
-tar -xzf vizp-0.1.0.tar.gz
+tar -xzf vizp-0.1.0-linux.tar.gz
 cd vizp-0.1.0
 ./install.sh --install-deps
 vizp
@@ -236,7 +236,7 @@ uv tool install .
 
 ```text
 dist/vizp_0.1.0_all.deb
-dist/vizp-0.1.0.tar.gz
+dist/vizp-0.1.0-linux.tar.gz
 dist/SHA256SUMS
 ```
 
@@ -324,7 +324,7 @@ sudo apt update
 
 **Что можно передавать другим**
 
-* `vizp-0.1.0.tar.gz` — установка на любой Linux-дистрибутив (сам `vizp`
+* `vizp-0.1.0-linux.tar.gz` — установка на любой Linux-дистрибутив (сам `vizp`
   ставится без root; зависимости — через `--install-deps` и `sudo` или
   вручную);
 * `vizp_0.1.0_all.deb` — системная установка на Ubuntu/Debian с `sudo`.

@@ -7,8 +7,18 @@ name = "vizp"
 version = "0.1.0"
 description = "Terminal audio visualizer in the style of PSP XMB visualizer #3"
 readme = "README.md"
+license = {file = "LICENSE"}
 requires-python = ">=3.10"
 dependencies = []
+
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Topic :: Terminals",
+]
 
 [project.scripts]
 vizp = "vizp.cli:main"

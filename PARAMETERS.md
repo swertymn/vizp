@@ -410,9 +410,9 @@ vizp --benchmark --seconds 60
 ## 10. Связанные документы
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — архитектура и поток данных.
-- [WORKLOG.md](WORKLOG.md) — журнал решений и проверок.
 - [CHANGELOG.md](CHANGELOG.md) — история изменений.
 - [README.md](README.md) — установка и запуск.
+- [README.ru.md](README.ru.md) — русская версия README.
 
 ## 11. Проверки
 

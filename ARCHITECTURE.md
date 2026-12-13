@@ -169,7 +169,7 @@ parec / pw-record
   `GH_TOKEN` — для приватного репозитория).
 - `--uninstall` удаляет код и лаунчер, `--purge` — ещё и
   `~/.config/vizp`.
-- `scripts/build-release.sh` собирает `dist/vizp-<version>.tar.gz`
+- `scripts/build-release.sh` собирает `dist/vizp-<version>-linux.tar.gz`
   и `dist/vizp_<version>_all.deb`.
 - `.deb` ставит код в `/opt/vizp/lib/vizp`, лаунчер в `/usr/bin/vizp`;
   зависимости: `python3 (>= 3.10)`, `pulseaudio-utils`.
