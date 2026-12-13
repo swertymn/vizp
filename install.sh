@@ -647,7 +647,7 @@ do_install() {
     STAGE=""
 
     local doc
-    for doc in README.md INSTALL.md PARAMETERS.md CHANGELOG.md; do
+    for doc in README.md README.ru.md INSTALL.md PARAMETERS.md CHANGELOG.md; do
         if [ -f "$SOURCE_DIR/$doc" ]; then
             cp -f "$SOURCE_DIR/$doc" "$DOC_DIR/"
         fi

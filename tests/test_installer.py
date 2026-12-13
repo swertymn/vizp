@@ -41,6 +41,8 @@ def test_portable_installer_roundtrip(tmp_path) -> None:
     launcher = prefix / "bin" / "vizp"
     assert launcher.is_file()
     assert (prefix / "share" / "vizp" / "lib" / "vizp" / "__main__.py").is_file()
+    assert (prefix / "share" / "doc" / "vizp" / "README.md").is_file()
+    assert (prefix / "share" / "doc" / "vizp" / "README.ru.md").is_file()
 
     version = subprocess.run(
         [str(launcher), "--version"],

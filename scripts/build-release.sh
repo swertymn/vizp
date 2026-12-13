@@ -35,8 +35,8 @@ trap 'rm -rf "$WORK" "$STAGE"' EXIT
 # --- Переносимый архив с install.sh -----------------------------------------
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-cp "$ROOT/install.sh" "$ROOT/pyproject.toml" "$ROOT/README.md" "$ROOT/INSTALL.md" \
-    "$ROOT/PARAMETERS.md" "$ROOT/CHANGELOG.md" "$STAGE/"
+cp "$ROOT/install.sh" "$ROOT/pyproject.toml" "$ROOT/README.md" "$ROOT/README.ru.md" \
+    "$ROOT/INSTALL.md" "$ROOT/PARAMETERS.md" "$ROOT/CHANGELOG.md" "$STAGE/"
 cp -a "$ROOT/vizp" "$STAGE/vizp"
 find "$STAGE/vizp" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$STAGE/vizp" \( -name '*.pyc' -o -name '*.pyo' \) -delete
@@ -50,8 +50,8 @@ cp -a "$ROOT/vizp" "$DATA_ROOT/opt/vizp/lib/vizp"
 find "$DATA_ROOT/opt/vizp/lib/vizp" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$DATA_ROOT/opt/vizp/lib/vizp" \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
-cp "$ROOT/README.md" "$ROOT/INSTALL.md" "$ROOT/PARAMETERS.md" "$ROOT/CHANGELOG.md" \
-    "$DATA_ROOT/usr/share/doc/vizp/"
+cp "$ROOT/README.md" "$ROOT/README.ru.md" "$ROOT/INSTALL.md" "$ROOT/PARAMETERS.md" \
+    "$ROOT/CHANGELOG.md" "$DATA_ROOT/usr/share/doc/vizp/"
 
 cat >"$DATA_ROOT/usr/bin/vizp" <<'EOF'
 #!/bin/sh

@@ -1,34 +1,40 @@
-# vizp — терминальный аудиовизуализатор
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/English-EN-blue?style=for-the-badge" alt="English"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/Russian-RU-lightgrey?style=for-the-badge" alt="Russian"></a>
+</p>
 
-`vizp` показывает системный звук Linux (PipeWire/PulseAudio) как живую
-осциллограмму в стиле визуализатора Sony PSP №3: плавную линию с затухающей
-историей и медленно меняющимся цветом. Никакого GUI, плеера и лишнего
-интерфейса — весь экран занят визуализацией.
+# vizp — terminal audio visualizer
 
-## Возможности
+`vizp` visualizes Linux system audio (PipeWire/PulseAudio) as a live
+oscilloscope in the style of Sony PSP visualizer #3: a smooth line with a
+fading history and a slowly shifting color. No GUI, no player, no extra
+interface — the whole screen is dedicated to the visualization.
 
-- Пять стилей: `wave` — классическая волна PSP, `bars` — столбцы с пиками,
-  `radial` — полярная осциллограмма, `dots` — симметричное поле точек,
-  `waterfall` — перспективный водопад.
-- История из 32 строк: настраиваются число следов и скорость их затухания.
-- Чувствительность, сглаживание, FPS и толщина линии.
-- Автоматический hue-цикл, фиксированный цвет, HEX/RGB или оттенок;
-  вертикальный и горизонтальный градиенты.
-- Блоки `░▒▓█` или строгий ASCII.
-- Настройки сохраняются между запусками.
-- Адаптация к размеру терминала, корректный выход и восстановление экрана.
+## Features
 
-## Установка
+- Five styles: `wave` — the classic PSP wave, `bars` — amplitude bars with
+  peaks, `radial` — a polar oscilloscope, `dots` — a symmetric dot field,
+  `waterfall` — a perspective waterfall.
+- A 32-row history: the number of trails and their decay speed are configurable.
+- Sensitivity, smoothing, FPS and line thickness.
+- Automatic hue cycle, fixed color, HEX/RGB or a hue; vertical and horizontal
+  gradients.
+- Density blocks `░▒▓█` or strict ASCII.
+- Settings persist between runs.
+- Terminal resize handling, clean exit and screen restoration.
 
-### Любой дистрибутив Linux
+## Installation
 
-Один скрипт `install.sh` умеет устанавливать, обновлять и удалять `vizp`.
-Нужны bash и Python 3.10+ (на Alpine: `apk add bash`); зависимости
-(`python3`, `pulseaudio-utils` или `libpulse`) можно доустановить
-автоматически. Поддерживаются `apt`, `dnf`/`yum`, `pacman`, `zypper`, `apk`,
-`xbps` и `eopkg`; на остальных системах установщик подскажет нужные команды.
+### Any Linux distribution
 
-Установка из переносимого архива:
+A single `install.sh` script installs, updates and removes `vizp`. It requires
+bash and Python 3.10+ (on Alpine: `apk add bash`). Missing dependencies
+(`python3`, `pulseaudio-utils` or `libpulse`) can be installed automatically.
+Supported package managers: `apt`, `dnf`/`yum`, `pacman`, `zypper`, `apk`,
+`xbps` and `eopkg`; on other systems the installer prints the required
+commands.
+
+Install from the portable archive:
 
 ```sh
 tar -xzf vizp-0.1.0.tar.gz
@@ -37,29 +43,29 @@ cd vizp-0.1.0
 vizp
 ```
 
-Одной командой (для публичного репозитория; из приватного скачайте архив):
+One-liner (for a public repository; for a private one, download the archive):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/swertymn/vizp/main/install.sh | bash -s -- --install-deps
 ```
 
-Обновление и удаление:
+Update and removal:
 
 ```sh
-./install.sh --update           # обновить из нового архива
-./install.sh --update --latest  # скачать свежую версию с GitHub
-./install.sh --uninstall        # удалить, настройки сохранить
-./install.sh --uninstall --purge  # удалить вместе с настройками
+./install.sh --update           # update from a new archive
+./install.sh --update --latest  # fetch the latest version from GitHub
+./install.sh --uninstall        # remove, keep settings
+./install.sh --uninstall --purge  # remove settings as well
 ```
 
-По умолчанию установка идёт в `~/.local`, а при запуске от root — в
-`/usr/local`. Каталог меняется через `--prefix`. Без `--install-deps`
-установщик только копирует файлы и не меняет систему; для установки
-системных зависимостей может понадобиться `sudo`.
+By default, installation goes to `~/.local`, or `/usr/local` when run as root.
+Use `--prefix` to change the location. Without `--install-deps`, the installer
+only copies files and does not modify the system; installing system
+dependencies may require `sudo`.
 
 ### Ubuntu/Debian: .deb
 
-Релизные файлы лежат в `dist/` и собираются командой
+Release files are in `dist/` and are built with
 `./scripts/build-release.sh`.
 
 ```sh
@@ -67,83 +73,84 @@ sudo apt install ./vizp_0.1.0_all.deb
 vizp
 ```
 
-### Из исходников
+### From source
 
-Требования: Linux с PipeWire или PulseAudio, Python 3.10+, `parec`
-(PulseAudio/pipewire-pulse) или `pw-record` (PipeWire), `pactl` для
-автоматического выбора monitor-источника.
+Requirements: Linux with PipeWire or PulseAudio, Python 3.10+, `parec`
+(PulseAudio/pipewire-pulse) or `pw-record` (PipeWire), and `pactl` for
+automatic monitor source selection.
 
 ```sh
-# из каталога проекта
+# from the project directory
 uv tool install .
-# или: python3 -m pip install .
-# или: pipx install .
+# or: python3 -m pip install .
+# or: pipx install .
 ```
 
-## Запуск
+## Running
 
 ```sh
 vizp
 ```
 
-При запуске сразу открывается визуализация системного аудиовыхода. Выход —
-`Ctrl+C`; терминал и курсор восстанавливаются.
+The visualizer opens immediately and renders the system audio output. Press
+`Ctrl+C` to quit; the terminal and cursor are restored.
 
-## Управление
+## Controls
 
-Основное управление:
+Primary controls:
 
-| Клавиша | Действие |
+| Key | Action |
 |---|---|
-| `F1` | открыть или закрыть панель настроек |
-| `F2` | переключить стиль визуализации |
-| `Ctrl+C` | выйти |
+| `F1` | open or close the settings panel |
+| `F2` | switch the visualization style |
+| `Ctrl+C` | quit |
 
-`F1` открывает компактную панель в левом верхнем углу; визуализация
-продолжает обновляться вокруг неё. Панель двуязычная (English / Русский).
+`F1` opens a compact panel in the top-left corner; the visualization keeps
+updating around it. The panel is bilingual (English / Russian).
 
-В панели:
+In the panel:
 
-| Клавиша | Действие |
+| Key | Action |
 |---|---|
-| `↑` / `↓` или `j` / `k` | выбрать параметр |
-| `←` / `→` или `h` / `l` | изменить значение |
-| `F2` | сменить стиль |
-| `F1`, `Esc` или `q` | закрыть панель |
+| `↑` / `↓` or `j` / `k` | select an option |
+| `←` / `→` or `h` / `l` | change the value |
+| `F2` | switch the style |
+| `F1`, `Esc` or `q` | close the panel |
 
-В панели настраиваются чувствительность, сглаживание, следы, затухание,
-градиент, цвет, символы, стиль линии, визуальный стиль и FPS. Изменения
-применяются сразу и сохраняются в `~/.config/vizp/settings.json` (или
-`$XDG_CONFIG_HOME/vizp/settings.json`; путь можно переопределить через
-`VIZP_CONFIG`). Явные параметры командной строки имеют приоритет на текущий
-запуск.
+The panel controls sensitivity, smoothing, trails, decay, gradient, color,
+symbols, line style, visual style and FPS. Changes apply immediately and are
+saved to `~/.config/vizp/settings.json` (or
+`$XDG_CONFIG_HOME/vizp/settings.json`; the path can be overridden with
+`VIZP_CONFIG`). Explicit command-line options take priority for the current
+run.
 
-## Параметры запуска
+## Launch options
 
-| Параметр | Действие |
+| Option | Action |
 |---|---|
-| `--list-sources` | показать доступные monitor-источники |
-| `--source NAME` | выбрать источник вручную |
-| `--fps N` | целевая частота отрисовки (по умолчанию 144) |
-| `--trail N` | сколько следов показывать, 0..31 (по умолчанию 16) |
-| `--sensitivity DB` | чувствительность в дБ, -20..20 |
-| `--smooth VALUE` | сглаживание 0..1 |
-| `--trail-decay VALUE` | затухание следов 0..1 |
+| `--list-sources` | list available monitor sources |
+| `--source NAME` | select the source manually |
+| `--fps N` | target render rate (default: 144) |
+| `--trail N` | number of trails to show, 0..31 (default: 16) |
+| `--sensitivity DB` | sensitivity in dB, -20..20 |
+| `--smooth VALUE` | smoothing, 0..1 |
+| `--trail-decay VALUE` | trail decay, 0..1 |
 | `--gradient MODE` | `none`, `vertical`, `horizontal`, `horizontal-mirror` |
-| `--line STYLE` | `full` (по умолчанию) или `thin` (полублоки `▀`/`▄`) |
+| `--line STYLE` | `full` (default) or `thin` (half-blocks `▀`/`▄`) |
 | `--style STYLE` | `wave`, `bars`, `radial`, `dots`, `waterfall` |
-| `--color COLOR` | `auto`, имя, `#RRGGBB`, `R,G,B` или оттенок `0..360` |
-| `--no-color` | без ANSI-цвета |
-| `--ascii` | строгий ASCII вместо блоков `░▒▓█` |
-| `--benchmark --seconds N` | headless-проверка рендерера |
-| `--version` | показать версию |
-| `--help` | все параметры и примеры |
+| `--color COLOR` | `auto`, a name, `#RRGGBB`, `R,G,B` or a hue `0..360` |
+| `--no-color` | no ANSI color |
+| `--ascii` | strict ASCII instead of `░▒▓█` blocks |
+| `--benchmark --seconds N` | headless renderer benchmark |
+| `--version` | show the version |
+| `--help` | all options and examples |
 
-По умолчанию берётся monitor текущего sink. Если автоматический выбор не
-работает, укажите имя из `--list-sources`, например:
+By default, the monitor of the current sink is used. If automatic selection
+does not work, pass a name from `--list-sources`, for example:
 
 ```sh
 vizp --source alsa_output.pci-0000_00_1b.0.analog-stereo.monitor
 ```
 
-Подробности установки, обновления и удаления — в [INSTALL.md](INSTALL.md).
+For detailed installation, update and removal instructions, see
+[INSTALL.md](INSTALL.md) (in Russian).
