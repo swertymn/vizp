@@ -11,7 +11,45 @@ ASCII есть режим `--ascii`. Никакого GUI, плеера и ли�
 
 ## Установка
 
-### Ubuntu: готовый установщик
+### Любой дистрибутив Linux
+
+Один скрипт `install.sh` умеет устанавливать, обновлять и удалять `vizp`.
+Нужны bash и Python 3.10+ (на Alpine: `apk add bash`); зависимости
+(`python3`, `pulseaudio-utils` или `libpulse`) можно доустановить
+автоматически. Поддерживаются `apt`, `dnf`/`yum`, `pacman`, `zypper`, `apk`,
+`xbps` и `eopkg`; на остальных системах установщик подскажет нужные команды.
+
+Установка из переносимого архива:
+
+```sh
+tar -xzf vizp-0.1.0.tar.gz
+cd vizp-0.1.0
+./install.sh --install-deps
+vizp
+```
+
+Одной командой (для публичного репозитория; из приватного скачайте архив):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/swertymn/vizp/main/install.sh | bash -s -- --install-deps
+```
+
+Обновление и удаление:
+
+```sh
+./install.sh --update           # обновить из нового архива
+./install.sh --update --latest  # скачать свежую версию с GitHub
+./install.sh --uninstall        # удалить, настройки сохранить
+./install.sh --uninstall --purge  # удалить вместе с настройками
+```
+
+По умолчанию установка идёт в `~/.local`, а при запуске от root — в
+`/usr/local`. Каталог меняется через `--prefix`. Без `--install-deps`
+установщик только копирует файлы и не меняет систему; для установки
+системных зависимостей может понадобиться `sudo`.
+Полный список опций — `./install.sh --help` и [INSTALL.md](INSTALL.md).
+
+### Ubuntu/Debian: .deb
 
 Релизные файлы лежат в `dist/` и собираются командой
 `./scripts/build-release.sh`.
@@ -22,19 +60,6 @@ ASCII есть режим `--ascii`. Никакого GUI, плеера и ли�
 sudo apt install ./vizp_0.1.0_all.deb
 vizp
 ```
-
-Установка без root из переносимого архива:
-
-```sh
-tar -xzf vizp-0.1.0-ubuntu.tar.gz
-cd vizp-0.1.0
-./install.sh
-vizp
-```
-
-Установщик умеет доустанавливать `python3`/`pulseaudio-utils` через
-`--install-deps`, менять префикс через `--prefix`, удалять себя через
-`--uninstall` и `--purge`. Подробности — в [INSTALL.md](INSTALL.md).
 
 ### Из исходников
 
@@ -171,7 +196,7 @@ vizp --benchmark --seconds 60
 | [WORKLOG.md](WORKLOG.md) | Журнал работы: изучение, решения, итерации, проверки |
 | [CHANGELOG.md](CHANGELOG.md) | История изменений проекта |
 | [PROJECT.md](PROJECT.md) | Исходное задание |
-| [INSTALL.md](INSTALL.md) | Установка на Ubuntu, `.deb`, переносимый архив |
+| [INSTALL.md](INSTALL.md) | Установка на любой дистрибутив, обновление, удаление, `.deb` |
 | [docs/](docs/) | Подробная спецификация эффекта PSP |
 
 ## Документация эффекта

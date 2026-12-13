@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Собирает переносимый архив и .deb с vizp для Ubuntu.
+# Собирает переносимый архив для любого дистрибутива и .deb для Ubuntu/Debian.
 set -euo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +27,7 @@ command -v ar >/dev/null 2>&1 || {
 
 mkdir -p "$DIST"
 STAGE="$DIST/vizp-$VERSION"
-TARBALL="$DIST/vizp-$VERSION-ubuntu.tar.gz"
+TARBALL="$DIST/vizp-$VERSION.tar.gz"
 DEB="$DIST/vizp_${VERSION}_all.deb"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vizp-release.XXXXXX")"
 trap 'rm -rf "$WORK" "$STAGE"' EXIT

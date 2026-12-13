@@ -157,14 +157,19 @@ parec / pw-record
 
 - Пакет не имеет сторонних Python-зависимостей: установщики только копируют
   каталог `vizp/`.
-- `install.sh` — пер-пользовательская установка без pip, venv и сети:
-  код в `$PREFIX/share/vizp/lib`, лаунчер `$PREFIX/bin/vizp`, документация
-  в `$PREFIX/share/doc/vizp`. По умолчанию `PREFIX=~/.local`.
-- `--install-deps` на Ubuntu/Debian доустанавливает `python3` и
-  `pulseaudio-utils` через `apt-get`; без флага система не меняется.
+- `install.sh` — универсальная установка без pip и venv: код в
+  `$PREFIX/share/vizp/lib`, лаунчер `$PREFIX/bin/vizp`, документация в
+  `$PREFIX/share/doc/vizp`. По умолчанию `PREFIX=~/.local`, от root —
+  `/usr/local`.
+- `--install-deps` определяет `apt`, `dnf`/`yum`, `pacman`, `zypper`,
+  `apk`, `xbps` или `eopkg` и доустанавливает `python3` и
+  `pulseaudio-utils`/`libpulse`; без флага система не меняется.
+- `--update` переустанавливает код из локального архива, `--update
+  --latest` скачивает свежие исходники с GitHub (`VIZP_REF` — ветка/тег,
+  `GH_TOKEN` — для приватного репозитория).
 - `--uninstall` удаляет код и лаунчер, `--purge` — ещё и
   `~/.config/vizp`.
-- `scripts/build-release.sh` собирает `dist/vizp-<version>-ubuntu.tar.gz`
+- `scripts/build-release.sh` собирает `dist/vizp-<version>.tar.gz`
   и `dist/vizp_<version>_all.deb`.
 - `.deb` ставит код в `/opt/vizp/lib/vizp`, лаунчер в `/usr/bin/vizp`;
   зависимости: `python3 (>= 3.10)`, `pulseaudio-utils`.
@@ -181,7 +186,7 @@ parec / pw-record
 
 ## 11. Проверки
 
-- 188 pytest-тестов: DSP, сглаживание, история, рендер, ANSI-диффы, цвета,
+- 191 pytest-тест: DSP, сглаживание, история, рендер, ANSI-диффы, цвета,
   градиенты, тонкая линия, пять стилей визуализации, CLI, аудио, движок,
   терминал, настройки F1, F2, защита области панели, resize, SIGINT,
   установщик и отсутствие аудиобэкенда.
