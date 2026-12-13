@@ -2,6 +2,7 @@
   <a href="README.md"><img src="https://img.shields.io/badge/English-EN-blue?style=for-the-badge" alt="English"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/Russian-RU-lightgrey?style=for-the-badge" alt="Russian"></a>
   <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/swertymn/vizp/releases/latest"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=for-the-badge" alt="Release"></a>
 </p>
 
 ![vizp demo](docs/demo.gif)
@@ -37,7 +38,9 @@ Supported package managers: `apt`, `dnf`/`yum`, `pacman`, `zypper`, `apk`,
 `xbps` and `eopkg`; on other systems the installer prints the required
 commands.
 
-Install from the portable archive:
+Download the latest archive from
+[GitHub Releases](https://github.com/swertymn/vizp/releases/latest), then
+install it:
 
 ```sh
 tar -xzf vizp-0.1.0-linux.tar.gz
@@ -68,8 +71,9 @@ dependencies may require `sudo`.
 
 ### Ubuntu/Debian: .deb
 
-Release files are in `dist/` and are built with
-`./scripts/build-release.sh`.
+Download `vizp_0.1.0_all.deb` from
+[GitHub Releases](https://github.com/swertymn/vizp/releases/latest), or build
+release files with `./scripts/build-release.sh`.
 
 ```sh
 sudo apt install ./vizp_0.1.0_all.deb

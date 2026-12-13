@@ -11,7 +11,9 @@ Python 3.10+ и инструменты PulseAudio/PipeWire (`parec` или `pw-r
 
 ## Быстрая установка
 
-Из переносимого архива:
+Скачайте последний архив на странице
+[GitHub Releases](https://github.com/swertymn/vizp/releases/latest), затем
+распакуйте:
 
 ```sh
 tar -xzf vizp-0.1.0-linux.tar.gz
@@ -191,6 +193,10 @@ sudo xbps-install python3 pulseaudio-utils
 `sudo apk add bash` (или запускайте `apk add`-команды вручную).
 
 ## Ubuntu/Debian: .deb
+
+Скачайте `vizp_0.1.0_all.deb` на странице
+[GitHub Releases](https://github.com/swertymn/vizp/releases/latest) или
+соберите его командой `./scripts/build-release.sh`.
 
 Системная установка:
 

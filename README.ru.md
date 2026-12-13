@@ -2,6 +2,7 @@
   <a href="README.md"><img src="https://img.shields.io/badge/English-EN-lightgrey?style=for-the-badge" alt="English"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/Russian-RU-blue?style=for-the-badge" alt="Russian"></a>
   <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/swertymn/vizp/releases/latest"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=for-the-badge" alt="Release"></a>
 </p>
 
 ![vizp demo](docs/demo.gif)
@@ -36,7 +37,9 @@
 автоматически. Поддерживаются `apt`, `dnf`/`yum`, `pacman`, `zypper`, `apk`,
 `xbps` и `eopkg`; на остальных системах установщик подскажет нужные команды.
 
-Установка из переносимого архива:
+Скачайте последний архив на странице
+[GitHub Releases](https://github.com/swertymn/vizp/releases/latest), затем
+установите:
 
 ```sh
 tar -xzf vizp-0.1.0-linux.tar.gz
@@ -67,8 +70,9 @@ curl -fsSL https://raw.githubusercontent.com/swertymn/vizp/main/install.sh | bas
 
 ### Ubuntu/Debian: .deb
 
-Релизные файлы лежат в `dist/` и собираются командой
-`./scripts/build-release.sh`.
+Скачайте `vizp_0.1.0_all.deb` на странице
+[GitHub Releases](https://github.com/swertymn/vizp/releases/latest) или соберите
+релизные файлы командой `./scripts/build-release.sh`.
 
 ```sh
 sudo apt install ./vizp_0.1.0_all.deb
