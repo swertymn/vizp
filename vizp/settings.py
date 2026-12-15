@@ -1,11 +1,14 @@
-"""Настройки, доступные по F1 во время работы vizp."""
+"""Настройки, доступные по F1 во время работы vizp.
+
+Цвет и градиент хранятся отдельно для каждого визуализатора.
+"""
 
 from __future__ import annotations
 
 import json
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
@@ -62,6 +65,21 @@ COLOR_LABELS = {
     "gray": "gray / серый",
 }
 COLOR_OPTIONS = tuple(COLOR_LABELS)
+
+DEFAULT_STYLE_COLORS = {
+    "wave": "auto",
+    "bars": "cyan",
+    "radial": "magenta",
+    "dots": "lime",
+    "waterfall": "yellow",
+}
+DEFAULT_STYLE_GRADIENTS = {
+    "wave": "none",
+    "bars": "horizontal-mirror",
+    "radial": "vertical",
+    "dots": "horizontal",
+    "waterfall": "horizontal-mirror",
+}
 
 
 def _clamp(value: float, low: float, high: float) -> float:
@@ -135,6 +153,10 @@ def apply_saved_settings(args, saved: RuntimeSettings, explicit: set[str]) -> No
         args.style = saved.style
     if "--fps" not in explicit:
         args.fps = saved.fps
+    args.style_colors = dict(saved.style_colors)
+    args.style_gradients = dict(saved.style_gradients)
+    args.color_explicit = "--color" in explicit
+    args.gradient_explicit = "--gradient" in explicit
 
 
 @dataclass
@@ -150,6 +172,24 @@ class RuntimeSettings:
     line_style: str = "full"
     style: str = "wave"
     fps: int = 144
+    style_colors: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_STYLE_COLORS))
+    style_gradients: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_STYLE_GRADIENTS))
+
+    def sync_style(self) -> None:
+        """Подставляет цвет и градиент текущего визуализатора."""
+        style = self.style if self.style in VISUAL_STYLES else "wave"
+        color_label = self.style_colors.get(style, "auto")
+        gradient = self.style_gradients.get(style, "none")
+        if gradient not in GRADIENT_OPTIONS:
+            gradient = "none"
+        self.color_label = color_label
+        self.gradient = gradient
+        try:
+            self.color_rgb = None if color_label == "auto" else parse_color(color_label)
+        except ValueError:
+            self.color_label = "auto"
+            self.color_rgb = None
+            self.style_colors[style] = "auto"
 
     @classmethod
     def from_args(cls, args) -> RuntimeSettings:
@@ -161,19 +201,58 @@ class RuntimeSettings:
         style = str(getattr(args, "style", "wave") or "wave")
         if style not in VISUAL_STYLES:
             style = "wave"
-        return cls(
+
+        style_colors = getattr(args, "style_colors", None)
+        if not isinstance(style_colors, dict):
+            style_colors = dict(DEFAULT_STYLE_COLORS)
+        else:
+            style_colors = {
+                key: str(value)
+                for key, value in style_colors.items()
+                if key in VISUAL_STYLES and isinstance(value, str)
+            }
+            for key in VISUAL_STYLES:
+                style_colors.setdefault(key, DEFAULT_STYLE_COLORS[key])
+
+        style_gradients = getattr(args, "style_gradients", None)
+        if not isinstance(style_gradients, dict):
+            style_gradients = dict(DEFAULT_STYLE_GRADIENTS)
+        else:
+            style_gradients = {
+                key: str(value)
+                for key, value in style_gradients.items()
+                if key in VISUAL_STYLES and isinstance(value, str)
+            }
+            for key in VISUAL_STYLES:
+                style_gradients.setdefault(key, DEFAULT_STYLE_GRADIENTS[key])
+
+        gradient = str(getattr(args, "gradient", "none") or "none")
+        if gradient not in GRADIENT_OPTIONS:
+            gradient = "none"
+        color_explicit = bool(getattr(args, "color_explicit", False))
+        gradient_explicit = bool(getattr(args, "gradient_explicit", False))
+        if color_explicit:
+            style_colors[style] = label
+        if gradient_explicit and gradient in GRADIENT_OPTIONS:
+            style_gradients[style] = gradient
+
+        settings = cls(
             sensitivity=float(getattr(args, "sensitivity", 0.0)),
             smooth=float(getattr(args, "smooth", 0.0)),
             trail=int(getattr(args, "trail", DEFAULT_TRAIL)),
             trail_decay=float(getattr(args, "trail_decay", TRAIL_DECAY_DEFAULT)),
-            gradient=str(getattr(args, "gradient", "none") or "none"),
+            gradient=gradient,
             color_label=label,
             color_rgb=rgb,
             charset="ascii" if bool(getattr(args, "ascii", False)) else "blocks",
             line_style=line_style,
             style=style,
             fps=max(1, int(getattr(args, "fps", 144))),
+            style_colors=style_colors,
+            style_gradients=style_gradients,
         )
+        settings.sync_style()
+        return settings
 
     @classmethod
     def from_mapping(cls, data: dict) -> RuntimeSettings:
@@ -217,7 +296,24 @@ class RuntimeSettings:
         except ValueError:
             label = "auto"
             rgb = None
-        return cls(
+
+        style_colors_data = data.get("style_colors")
+        style_colors = dict(DEFAULT_STYLE_COLORS)
+        if isinstance(style_colors_data, dict):
+            for key in VISUAL_STYLES:
+                value = style_colors_data.get(key)
+                if isinstance(value, str):
+                    style_colors[key] = value
+
+        style_gradients_data = data.get("style_gradients")
+        style_gradients = dict(DEFAULT_STYLE_GRADIENTS)
+        if isinstance(style_gradients_data, dict):
+            for key in VISUAL_STYLES:
+                value = style_gradients_data.get(key)
+                if isinstance(value, str) and value in GRADIENT_OPTIONS:
+                    style_gradients[key] = value
+
+        settings = cls(
             sensitivity=number(data.get("sensitivity"), SENSITIVITY_MIN, SENSITIVITY_MAX, 0.0),
             smooth=number(data.get("smooth"), 0.0, 1.0, 0.0),
             trail=trail,
@@ -234,7 +330,11 @@ class RuntimeSettings:
             line_style=line_style,
             style=style,
             fps=fps,
+            style_colors=style_colors,
+            style_gradients=style_gradients,
         )
+        settings.sync_style()
+        return settings
 
     def to_mapping(self) -> dict:
         return {
@@ -248,6 +348,8 @@ class RuntimeSettings:
             "line": self.line_style,
             "style": self.style,
             "fps": self.fps,
+            "style_colors": self.style_colors,
+            "style_gradients": self.style_gradients,
         }
 
 
@@ -294,6 +396,7 @@ class SettingsPanel:
                 else 0
             )
             settings.gradient = GRADIENT_OPTIONS[(current + direction) % len(GRADIENT_OPTIONS)]
+            settings.style_gradients[settings.style] = settings.gradient
         elif index == 5:
             current = (
                 COLOR_OPTIONS.index(settings.color_label)
@@ -304,6 +407,7 @@ class SettingsPanel:
             settings.color_rgb = (
                 None if settings.color_label == "auto" else parse_color(settings.color_label)
             )
+            settings.style_colors[settings.style] = settings.color_label
         elif index == 6:
             current = (
                 CHARSET_OPTIONS.index(settings.charset)
@@ -319,6 +423,7 @@ class SettingsPanel:
         elif index == 8:
             current = VISUAL_STYLES.index(settings.style) if settings.style in VISUAL_STYLES else 0
             settings.style = VISUAL_STYLES[(current + direction) % len(VISUAL_STYLES)]
+            settings.sync_style()
         elif index == 9:
             current = (
                 FPS_OPTIONS.index(settings.fps)

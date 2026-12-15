@@ -123,7 +123,9 @@ def _render_loop(
                     continue
                 if key == "f2":
                     settings.style = next_visual_style(settings.style)
+                    settings.sync_style()
                     save_settings(settings)
+                    _apply_settings(engine, screen, settings)
                     screen.force_repaint()
                     last_frame = None
                     last_version = -1

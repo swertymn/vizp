@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 from vizp.settings import (
+    DEFAULT_STYLE_GRADIENTS,
     FPS_OPTIONS,
     KeyParser,
     RuntimeSettings,
@@ -42,6 +43,8 @@ def test_runtime_settings_from_args() -> None:
         line="thin",
         style="radial",
         fps=60,
+        color_explicit=True,
+        gradient_explicit=True,
     )
     settings = RuntimeSettings.from_args(args)
     assert settings.sensitivity == 6.0
@@ -179,6 +182,8 @@ def test_settings_roundtrip(tmp_path) -> None:
         line_style="thin",
         style="bars",
         fps=60,
+        style_colors={"bars": "cyan"},
+        style_gradients={"bars": "vertical"},
     )
     assert save_settings(settings, path)
     loaded = load_settings(path)
@@ -193,6 +198,8 @@ def test_settings_roundtrip(tmp_path) -> None:
     assert loaded.line_style == "thin"
     assert loaded.style == "bars"
     assert loaded.fps == 60
+    assert loaded.style_colors["bars"] == "cyan"
+    assert loaded.style_gradients["bars"] == "vertical"
 
 
 def test_corrupt_settings_fall_back_to_defaults(tmp_path) -> None:
@@ -295,6 +302,20 @@ def test_explicit_style_overrides_saved_style() -> None:
     assert args.style == "wave"
 
 
+def test_explicit_color_overrides_style_default() -> None:
+    args = SimpleNamespace(
+        color="cyan",
+        gradient="none",
+        style="radial",
+        color_explicit=True,
+        gradient_explicit=False,
+    )
+    settings = RuntimeSettings.from_args(args)
+    assert settings.style_colors["radial"] == "cyan"
+    assert settings.color_label == "cyan"
+    assert settings.style_gradients["radial"] == DEFAULT_STYLE_GRADIENTS["radial"]
+
+
 def test_explicit_color_overrides_saved_color() -> None:
     args = SimpleNamespace(
         sensitivity=0.0,
@@ -344,6 +365,39 @@ def test_apply_saved_settings_respects_explicit_cli() -> None:
         "--sensitivity",
         "--trail",
     }
+
+
+def test_style_specific_color_and_gradient_are_independent() -> None:
+    settings = RuntimeSettings()
+    settings.style = "bars"
+    settings.sync_style()
+    assert settings.color_label == "cyan"
+    assert settings.gradient == "horizontal-mirror"
+
+    settings.style = "radial"
+    settings.sync_style()
+    assert settings.color_label == "magenta"
+    assert settings.gradient == "vertical"
+
+    settings.style = "dots"
+    settings.sync_style()
+    assert settings.color_label == "lime"
+    assert settings.gradient == "horizontal"
+
+
+def test_panel_updates_current_style_color_and_gradient() -> None:
+    settings = RuntimeSettings(style="waterfall")
+    settings.sync_style()
+    panel = SettingsPanel()
+
+    panel.selected = 5
+    panel.handle("right", settings)
+    assert settings.style_colors["waterfall"] == settings.color_label
+    assert settings.color_rgb is not None
+
+    panel.selected = 4
+    panel.handle("right", settings)
+    assert settings.style_gradients["waterfall"] == settings.gradient
 
 
 def test_settings_panel_restores_visualizer_color() -> None:

@@ -362,33 +362,46 @@ def _render_bars(
     trail_decay: float,
     charset: str,
 ) -> AsciiFrame:
-    """Ровный спектральный эквалайзер с плавными верхушками и падающими пиками."""
-    bar_count = min(SPECTRUM_BANDS, max(1, width // 5))
-    levels, peaks, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
-    grid = [" "] * (width * height)
-
-    slot_width = width // bar_count
-    if slot_width <= 1:
-        bar_width = 1
-        gap = 0
+    """Полноэкранный спектральный эквалайзер с плавными верхушками."""
+    bar_width = 3 if width >= 16 else 2 if width >= 8 else 1
+    if bar_width == 1:
+        bar_count = max(1, width)
+        gap_widths: list[int] = []
     else:
-        bar_width = 3 if slot_width >= 4 else slot_width - 1
-        gap = slot_width - bar_width
-    content_width = bar_count * bar_width + (bar_count - 1) * gap
-    left = max(0, (width - content_width) // 2)
+        slot_width = bar_width + 1
+        bar_count = max(1, (width + 1) // slot_width)
+        gap_count = max(0, bar_count - 1)
+        gap_widths = [1] * gap_count
+        used = bar_count * bar_width + sum(gap_widths)
+        remainder = width - used
+        for index in range(max(0, remainder)):
+            if gap_count:
+                gap_widths[index % gap_count] += 1
+            else:
+                bar_width += 1
+                break
+
+    levels, _, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
+    grid = [" "] * (width * height)
     ascii_mode = charset == "ascii"
 
+    x_positions: list[int] = []
+    cursor = 0
     for index in range(bar_count):
-        x0 = left + index * (bar_width + gap)
+        x_positions.append(cursor)
+        cursor += bar_width
+        if gap_widths and index < bar_count - 1:
+            cursor += gap_widths[index]
+
+    for index in range(bar_count):
+        x0 = x_positions[index]
+        x1 = min(width, x0 + bar_width)
         if x0 >= width:
             continue
-        x1 = min(width, x0 + bar_width)
         level = max(0.0, min(1.0, levels[index]))
-        peak = max(0.0, min(1.0, peaks[index]))
 
         if ascii_mode:
             cells = round(level * height)
-            top_row = height - cells
             for row_from_bottom in range(cells):
                 y = height - 1 - row_from_bottom
                 for x in range(x0, x1):
@@ -400,24 +413,11 @@ def _render_bars(
                 y = height - 1 - row_from_bottom
                 for x in range(x0, x1):
                     grid[y * width + x] = "█"
-            top_row = height - full_cells
-            if remainder and top_row > 0:
+            if remainder and full_cells < height:
                 glyph = _LOWER_BLOCK_RAMP[remainder]
-                y = top_row - 1
+                y = height - 1 - full_cells
                 for x in range(x0, x1):
                     grid[y * width + x] = glyph
-                top_row = y
-
-        if peak > level + 0.035:
-            if ascii_mode:
-                peak_row = height - math.ceil(peak * height)
-            else:
-                peak_units = round(peak * height * 8.0)
-                peak_row = height - (peak_units + 7) // 8
-            if 0 <= peak_row < top_row:
-                cap = "*" if ascii_mode else "▔"
-                for x in range(x0, x1):
-                    grid[peak_row * width + x] = cap
 
     return AsciiFrame(width, height, "".join(grid))
 

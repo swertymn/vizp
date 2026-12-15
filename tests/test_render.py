@@ -244,6 +244,21 @@ def test_spectral_block_styles_render_expected_glyphs(
     assert required in frame.data
 
 
+def test_bars_fill_screen_without_peak_caps() -> None:
+    frame = render_frame(
+        [zeros() for _ in range(HISTORY_ROWS)],
+        110,
+        28,
+        charset="blocks",
+        style="bars",
+        spectrum=varied_spectrum(),
+    )
+    assert "▔" not in frame.data
+    bottom = frame.row(frame.height - 1)
+    assert bottom[0] != " "
+    assert bottom[-1] != " "
+
+
 @pytest.mark.parametrize("style", [style for style in VISUAL_STYLES if style != "wave"])
 def test_spectral_styles_render_tiny_terminals(style: str) -> None:
     for width, height in ((1, 1), (2, 2), (3, 1), (1, 8), (5, 4)):

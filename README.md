@@ -16,11 +16,12 @@ interface — the whole screen is dedicated to the visualization.
 
 ## Features
 
-- Five styles: `wave` — the classic PSP wave, `bars` — a clean spectrum
-  equalizer with smooth tops and falling peak caps, `radial` — a symmetric
-  filled polar spectrum with a guide ring, `dots` — a LED-style dot-matrix
-  spectrum with falling peaks, `waterfall` — a scrolling dot-matrix
-  time-frequency spectrogram.
+- Five styles: `wave` — the classic PSP wave, `bars` — a full-screen spectrum
+  equalizer with smooth tops, `radial` — a symmetric filled polar spectrum
+  with a guide ring, `dots` — a LED-style dot-matrix spectrum, `waterfall` —
+  a scrolling dot-matrix time-frequency spectrogram.
+- Color and gradient are configured separately for every visualizer and are
+  remembered when you switch styles.
 - A 32-row history: the number of trails and their decay speed are configurable.
 - Sensitivity, smoothing, FPS and line thickness.
 - Automatic hue cycle, fixed color, HEX/RGB or a hue; vertical and horizontal
