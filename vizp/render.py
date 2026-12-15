@@ -302,6 +302,18 @@ def _resample_bands(values: Sequence[float], count: int) -> list[float]:
     return result
 
 
+def _smooth_bands(values: Sequence[float]) -> list[float]:
+    length = len(values)
+    if length < 3:
+        return list(values)
+    result: list[float] = []
+    for index, value in enumerate(values):
+        left = values[index - 1] if index > 0 else value
+        right = values[index + 1] if index + 1 < length else value
+        result.append((left + 2.0 * value + right) * 0.25)
+    return result
+
+
 def _spectrum_envelope(
     spectrum_rows: Sequence[Sequence[float]],
     band_count: int,
@@ -309,18 +321,22 @@ def _spectrum_envelope(
     trail_count: int,
     trail_decay: float,
 ) -> tuple[list[float], list[float], list[list[float]]]:
-    """Сглаживает полосы по времени и считает затухающие пики."""
-    resampled = [_resample_bands(row, band_count) for row in spectrum_rows]
-    smooth_ages = min(5, max(1, trail_count + 1))
-    weights = [0.55**age for age in range(smooth_ages)]
-    weight_sum = sum(weights)
+    """Сглаживает полосы по частоте и времени и считает затухающие пики."""
+    resampled = [_smooth_bands(_resample_bands(row, band_count)) for row in spectrum_rows]
+    decay = max(0.0, min(1.0, trail_decay))
+    attack = 0.24
+    release = 0.07 + 0.12 * (1.0 - decay)
     peak_ages = min(HISTORY_ROWS, max(1, trail_count + 1))
-    decay_speed = 0.5 + max(0.0, min(1.0, trail_decay))
+    decay_speed = 0.5 + decay
     levels: list[float] = []
     peaks: list[float] = []
     for band in range(band_count):
-        level = sum(resampled[age][band] * weights[age] for age in range(smooth_ages))
-        level = max(0.0, min(1.0, level / weight_sum * gain))
+        level = 0.0
+        for age in range(HISTORY_ROWS - 1, -1, -1):
+            sample = resampled[age][band]
+            alpha = attack if sample > level else release
+            level += (sample - level) * alpha
+        level = max(0.0, min(1.0, level * gain))
         peak = 0.0
         for age in range(peak_ages):
             factor = 1.0 - (age * decay_speed) / peak_ages
@@ -366,7 +382,14 @@ def _render_bars(
             for row_from_bottom in range(fill_cells):
                 y = height - 1 - row_from_bottom
                 ratio = (row_from_bottom + 0.5) / max(1, fill_cells)
-                glyph = "#" if ratio >= 0.7 else "+" if ratio >= 0.3 else ":"
+                if ratio >= 0.8:
+                    glyph = "#"
+                elif ratio >= 0.45:
+                    glyph = "+"
+                elif ratio >= 0.18:
+                    glyph = ":"
+                else:
+                    glyph = "."
                 for x in range(x0, x1 + 1):
                     grid[y * width + x] = glyph
             top_y = height - fill_cells if fill_cells else height
@@ -377,7 +400,14 @@ def _render_bars(
             for row_from_bottom in range(full_cells):
                 y = height - 1 - row_from_bottom
                 ratio = (row_from_bottom + 0.5) / max(1.0, half_height / 2.0)
-                glyph = "█" if ratio >= 0.68 else "▓" if ratio >= 0.34 else "▒"
+                if ratio >= 0.8:
+                    glyph = "█"
+                elif ratio >= 0.45:
+                    glyph = "▓"
+                elif ratio >= 0.18:
+                    glyph = "▒"
+                else:
+                    glyph = "░"
                 for x in range(x0, x1 + 1):
                     grid[y * width + x] = glyph
             top_y = height - full_cells - (1 if partial else 0)
