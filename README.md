@@ -24,8 +24,8 @@ interface — the whole screen is dedicated to the visualization.
   remembered when you switch styles.
 - A 32-row history: the number of trails and their decay speed are configurable.
 - Sensitivity, smoothing, FPS and line thickness.
-- Automatic hue cycle, fixed color, HEX/RGB or a hue; vertical and horizontal
-  gradients.
+- Automatic hue cycle or 18 named colors in rainbow order in the F1 panel,
+  plus HEX/RGB/hue; vertical and horizontal gradients.
 - Density blocks `░▒▓█` (plus `▁▂▃▄▅▆▇▀▄▔` for bars and smooth edges, and
   `·•●` for the dot styles) or strict ASCII.
 - Settings persist between runs.

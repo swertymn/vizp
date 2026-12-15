@@ -69,10 +69,12 @@ vizp --benchmark --seconds 60
 | RGB без обёртки | `--color 0,200,255` | То же |
 | Оттенок | `--color 190` | Фиксированный HSL-оттенок 0..360 |
 
-Имена: `red`, `green`, `blue`, `yellow`, `cyan`, `magenta`, `white`,
-`orange`, `purple`, `pink`, `teal`, `lime`, `gray`, `grey`, а также
-русские алиасы (`красный`, `зелёный`, `синий`, `голубой`, `жёлтый`,
-`белый`, `оранжевый`, `фиолетовый`, `розовый`, `бирюзовый`, `серый`,
+Имена в порядке панели F1: `auto`, `red`, `orange`, `amber`, `yellow`,
+`lime`, `green`, `mint`, `teal`, `cyan`, `sky`, `blue`, `indigo`, `violet`,
+`purple`, `magenta`, `pink`, `white`, `gray` (плюс алиасы `aqua`, `grey` и
+русские: `красный`, `оранжевый`, `янтарный`, `жёлтый`, `лайм`, `зелёный`,
+`мятный`, `бирюзовый`, `циан`, `голубой`, `небесный`, `синий`, `индиго`,
+`сиреневый`, `фиолетовый`, `пурпурный`, `розовый`, `белый`, `серый`,
 `авто`).
 
 При фиксированном цвете hue-цикл останавливается; меняется только
@@ -313,7 +315,7 @@ vizp --benchmark --seconds 60
 | `hue_to_rgb(hue, lightness=0.45)` | HSL-оттенок → RGB |
 | `hue_at(elapsed, start=190)` | Оттенок с учётом времени |
 | `next_visual_style(style)` | Следующий стиль по кругу для F2 |
-| `SpectrumAnalyzer(sample_rate=48000)` | FFT 1024 → 32 лог-полосы 0..1 |
+| `SpectrumAnalyzer(sample_rate=48000)` | FFT 1024 → 32 лог-полосы 0..1 по мощности бинов |
 | `SpectrumAnalyzer.analyze(samples)` | Спектр последних 1024 отсчётов |
 | `amplitude_cells(height, sensitivity_db=0)` | Амплитуда в строках |
 | `axis_row(height)` | Позиция оси |
@@ -425,7 +427,7 @@ vizp --benchmark --seconds 60
 
 ## 11. Проверки
 
-- `pytest`: 210 headless-тестов.
+- `pytest`: 216 headless-тестов.
 - `ruff check` и `ruff format --check` без ошибок.
 - `python -m compileall` без ошибок.
 - Все восемь примеров команд из задания запущены в PTY с поддельным

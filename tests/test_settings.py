@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 from vizp.settings import (
+    COLOR_OPTIONS,
     DEFAULT_STYLE_GRADIENTS,
     FPS_OPTIONS,
     KeyParser,
@@ -74,6 +75,25 @@ def test_runtime_settings_defaults() -> None:
     assert settings.fps == 144
 
 
+def test_color_options_follow_rainbow_order() -> None:
+    assert COLOR_OPTIONS[:12] == (
+        "auto",
+        "red",
+        "orange",
+        "amber",
+        "yellow",
+        "lime",
+        "green",
+        "mint",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+    )
+    for color in ("indigo", "violet", "purple", "magenta", "pink", "white", "gray"):
+        assert color in COLOR_OPTIONS
+
+
 def test_key_parser_sequences() -> None:
     parser = KeyParser()
     assert parser.feed(b"\x1bOP") == ["f1"]
@@ -124,8 +144,8 @@ def test_settings_panel_changes_values() -> None:
 
     panel.selected = 5
     panel.handle("right", settings)
-    assert settings.color_label == "cyan"
-    assert settings.color_rgb is not None
+    assert settings.color_label == "red"
+    assert settings.color_rgb == (255, 0, 0)
 
     panel.selected = 6
     panel.handle("right", settings)

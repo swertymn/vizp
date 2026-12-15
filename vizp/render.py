@@ -40,35 +40,47 @@ GRADIENT_BANDS = 24
 
 COLOR_NAMES = {
     "red": (255, 0, 0),
-    "green": (0, 255, 0),
-    "blue": (0, 80, 255),
-    "yellow": (255, 220, 0),
-    "cyan": (0, 230, 255),
-    "magenta": (255, 0, 220),
-    "white": (235, 235, 235),
     "orange": (255, 140, 0),
-    "purple": (150, 0, 255),
-    "pink": (255, 70, 160),
-    "teal": (0, 180, 160),
+    "amber": (255, 190, 0),
+    "yellow": (255, 220, 0),
     "lime": (120, 255, 0),
-    "aqua": (0, 230, 255),
+    "green": (0, 255, 0),
+    "mint": (0, 255, 150),
+    "teal": (0, 180, 160),
+    "cyan": (0, 230, 255),
+    "sky": (80, 180, 255),
+    "blue": (0, 80, 255),
+    "indigo": (90, 80, 255),
+    "violet": (170, 90, 255),
+    "purple": (150, 0, 255),
+    "magenta": (255, 0, 220),
+    "pink": (255, 70, 160),
+    "white": (235, 235, 235),
     "gray": (150, 150, 150),
+    "aqua": (0, 230, 255),
     "grey": (150, 150, 150),
 }
 COLOR_ALIASES = {
     "красный": "red",
-    "зеленый": "green",
-    "зелёный": "green",
-    "синий": "blue",
+    "оранжевый": "orange",
+    "янтарный": "amber",
     "желтый": "yellow",
     "жёлтый": "yellow",
+    "лайм": "lime",
+    "зеленый": "green",
+    "зелёный": "green",
+    "мятный": "mint",
+    "бирюзовый": "teal",
     "циан": "cyan",
     "голубой": "cyan",
-    "белый": "white",
-    "оранжевый": "orange",
+    "небесный": "sky",
+    "синий": "blue",
+    "индиго": "indigo",
+    "сиреневый": "violet",
     "фиолетовый": "purple",
+    "пурпурный": "magenta",
     "розовый": "pink",
-    "бирюзовый": "teal",
+    "белый": "white",
     "серый": "gray",
     "авто": "auto",
 }
@@ -577,7 +589,7 @@ def _render_dots(
     charset: str,
 ) -> AsciiFrame:
     """Точечная LED-матрица: ровные столбцы и падающие пики."""
-    dot_cols = max(1, min(80, (width + 1) // 2))
+    dot_cols = max(1, (width + 1) // 2)
     levels, peaks, _ = _spectrum_envelope(spectrum_rows, dot_cols, gain, trail_count, trail_decay)
     grid = [" "] * (width * height)
     ascii_mode = charset == "ascii"
@@ -669,13 +681,12 @@ def _render_waterfall(
             value = (value_low + (value_high - value_low) * age_fraction) * gain * fade
             if value <= 0.0:
                 continue
-            value = max(0.0, min(1.0, (value - 0.16) / 0.84))
+            value = max(0.0, min(1.0, (value - 0.05) / 0.95))
             if value <= 0.0:
                 continue
-            value = value**0.8
-            index = int(value * 3.0 + 0.55)
-            if index > 0:
-                grid[y * width + x] = ramp[index]
+            value = value**0.85
+            index = min(3, max(1, math.ceil(value * 3.0)))
+            grid[y * width + x] = ramp[index]
 
     return AsciiFrame(width, height, "".join(grid))
 

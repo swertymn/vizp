@@ -260,10 +260,11 @@ def test_bars_fill_screen_without_peak_caps() -> None:
     assert "  " not in bottom
 
 
-def test_dots_fill_screen() -> None:
+@pytest.mark.parametrize("width", [80, 110, 160, 240])
+def test_dots_fill_screen(width: int) -> None:
     frame = render_frame(
         [zeros() for _ in range(HISTORY_ROWS)],
-        110,
+        width,
         28,
         charset="blocks",
         style="dots",
@@ -272,6 +273,20 @@ def test_dots_fill_screen() -> None:
     bottom = frame.row(frame.height - 1)
     assert bottom[0] != " "
     assert bottom[-1] != " "
+
+
+def test_waterfall_covers_full_frequency_height() -> None:
+    flat = [tuple(0.6 for _ in range(32)) for _ in range(HISTORY_ROWS)]
+    frame = render_frame(
+        [zeros() for _ in range(HISTORY_ROWS)],
+        80,
+        24,
+        charset="blocks",
+        style="waterfall",
+        spectrum=flat,
+    )
+    assert frame.row(0).strip()
+    assert frame.row(frame.height - 1).strip()
 
 
 @pytest.mark.parametrize("style", [style for style in VISUAL_STYLES if style != "wave"])
@@ -504,6 +519,8 @@ def test_parse_color_formats() -> None:
     assert parse_color("") is None
     assert parse_color("cyan") == (0, 230, 255)
     assert parse_color("голубой") == (0, 230, 255)
+    assert parse_color("amber") == (255, 190, 0)
+    assert parse_color("сиреневый") == (170, 90, 255)
     assert parse_color("#ff7a00") == (255, 122, 0)
     assert parse_color("#f80") == (255, 136, 0)
     assert parse_color("rgb(1, 2, 3)") == (1, 2, 3)

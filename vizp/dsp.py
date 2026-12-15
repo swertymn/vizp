@@ -218,7 +218,7 @@ class SpectrumAnalyzer:
         self.bands = int(bands)
         self.floor_db = float(floor_db)
         self._reversal, self._twiddles, self._hann = _fft_tables(self.fft_size)
-        self._window_sum = sum(self._hann)
+        self._window_sq_sum = sum(value * value for value in self._hann)
         nyquist_bin = self.fft_size // 2
         ratio = SPECTRUM_MAX_HZ / SPECTRUM_MIN_HZ
         ranges: list[tuple[int, int]] = []
@@ -253,16 +253,18 @@ class SpectrumAnalyzer:
             if math.isfinite(value):
                 windowed[offset + index] = value * self._hann[offset + index]
         spectrum = _fft(windowed, self._reversal, self._twiddles)
-        scale = 2.0 / self._window_sum if self._window_sum else 0.0
         floor = self.floor_db
+        power_scale = self.fft_size * self._window_sq_sum
         result: list[float] = []
         for low_bin, high_bin in self._ranges:
-            magnitude = 0.0
+            power = 0.0
             for bin_index in range(low_bin, high_bin):
-                current = abs(spectrum[bin_index])
-                if current > magnitude:
-                    magnitude = current
-            amplitude = magnitude * scale
+                value = spectrum[bin_index]
+                power += value.real * value.real + value.imag * value.imag
+            if power <= 0.0 or power_scale <= 0.0:
+                result.append(0.0)
+                continue
+            amplitude = 2.0 * math.sqrt(power / power_scale)
             if amplitude <= 1e-9:
                 result.append(0.0)
                 continue

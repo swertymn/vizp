@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import random
 
 import pytest
 
@@ -215,6 +216,16 @@ def test_row_smoother_validates_input(value) -> None:
 def test_spectrum_analyzer_silence_is_zero() -> None:
     analyzer = SpectrumAnalyzer(48000)
     assert analyzer.analyze([0.0] * SPECTRUM_FFT_SIZE) == [0.0] * SPECTRUM_BANDS
+
+
+def test_spectrum_analyzer_keeps_high_bands_visible_for_broadband_noise() -> None:
+    analyzer = SpectrumAnalyzer(48000)
+    rng = random.Random(1)
+    samples = [rng.uniform(-0.5, 0.5) for _ in range(SPECTRUM_FFT_SIZE)]
+    levels = analyzer.analyze(samples)
+    high = levels[SPECTRUM_BANDS // 2 :]
+    assert min(high) > 0.3
+    assert sum(high) / len(high) > 0.4
 
 
 def test_spectrum_analyzer_finds_tone_band() -> None:
