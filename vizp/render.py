@@ -433,54 +433,64 @@ def _render_radial(
     trail_decay: float,
     decode_table: str,
 ) -> AsciiFrame:
-    """Симметричный радиальный спектр: 32 луча вокруг круга."""
+    """Симметричное полярное кольцо спектра с плавными переходами."""
     band_count = 16
-    levels, peaks, _ = _spectrum_envelope(spectrum_rows, band_count, gain, trail_count, trail_decay)
+    levels, _, _ = _spectrum_envelope(spectrum_rows, band_count, gain, trail_count, trail_decay)
     field = bytearray(width * height)
     center_x = (width - 1) / 2.0
     center_y = (height - 1) / 2.0
     radius_y = max(1.0, min((height - 1) * 0.42, (width - 1) * 0.21))
-    inner = radius_y * 0.24
-    outer = radius_y * 0.98
+    inner = radius_y * 0.20
+    base_radius = radius_y * 0.42
+    outer = radius_y * 0.96
     tau = 2.0 * math.pi
 
-    ring_points: list[tuple[int, int]] = []
-    for index in range(64):
-        angle = tau * index / 64.0
-        ring_points.append(
+    def draw_ring(radius: float, value: int, segments: int = 96) -> None:
+        points: list[tuple[int, int]] = []
+        for index in range(segments):
+            angle = tau * index / segments
+            points.append(
+                (
+                    round(center_x + math.cos(angle) * radius * 2.0),
+                    round(center_y + math.sin(angle) * radius),
+                )
+            )
+        for index in range(segments):
+            x0, y0 = points[index]
+            x1, y1 = points[(index + 1) % segments]
+            _draw_line(field, width, height, x0, y0, x1, y1, value)
+
+    draw_ring(outer, 32)
+    draw_ring(inner, 24)
+
+    def level_at(position: float) -> float:
+        clamped = max(0.0, min(float(band_count - 1), position))
+        low = int(clamped)
+        high = min(low + 1, band_count - 1)
+        fraction = clamped - low
+        fraction = fraction * fraction * (3.0 - 2.0 * fraction)
+        return levels[low] * (1.0 - fraction) + levels[high] * fraction
+
+    segments = 192
+    points = []
+    for index in range(segments):
+        fraction = index / segments
+        position = fraction * 2.0 * band_count
+        if position >= band_count:
+            position = 2.0 * band_count - 1.0 - position
+        level = level_at(position)
+        radius = base_radius + level * (outer - base_radius)
+        angle = -math.pi / 2.0 + fraction * tau
+        points.append(
             (
-                round(center_x + math.cos(angle) * inner * 2.0),
-                round(center_y + math.sin(angle) * inner),
+                round(center_x + math.cos(angle) * radius * 2.0),
+                round(center_y + math.sin(angle) * radius),
             )
         )
-    for index in range(64):
-        x0, y0 = ring_points[index]
-        x1, y1 = ring_points[(index + 1) % 64]
-        _draw_line(field, width, height, x0, y0, x1, y1, 32)
-
-    spokes = band_count * 2
-    for index in range(spokes):
-        angle = -math.pi / 2.0 + (index + 0.5) * tau / spokes
-        band = index if index < band_count else spokes - 1 - index
-        cosine = math.cos(angle)
-        sine = math.sin(angle)
-        start_x = round(center_x + cosine * inner * 2.0)
-        start_y = round(center_y + sine * inner)
-        end_radius = inner + levels[band] * (outer - inner)
-        end_x = round(center_x + cosine * end_radius * 2.0)
-        end_y = round(center_y + sine * end_radius)
-        if levels[band] > 0.01:
-            _draw_line(field, width, height, start_x, start_y, end_x, end_y, 255)
-        if peaks[band] > levels[band] + 0.03:
-            peak_radius = inner + peaks[band] * (outer - inner)
-            _put_pixel(
-                field,
-                width,
-                height,
-                round(center_x + cosine * peak_radius * 2.0),
-                round(center_y + sine * peak_radius),
-                160,
-            )
+    for index in range(segments):
+        x0, y0 = points[index]
+        x1, y1 = points[(index + 1) % segments]
+        _draw_line(field, width, height, x0, y0, x1, y1, 255)
 
     data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
     return AsciiFrame(width, height, data)
