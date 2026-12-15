@@ -42,6 +42,7 @@ class VisualizerEngine:
         self._spectrum_history = HistoryBuffer(HISTORY_ROWS, SPECTRUM_BANDS)
         self._needed_samples = max(self._builder.window_len, self._analyzer.fft_size)
         self._smoother = RowSmoother(smooth)
+        self._spectrum_enabled = True
         self._last_tick_at = 0.0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -68,7 +69,8 @@ class VisualizerEngine:
             ):
                 samples = ring.read_last(self._needed_samples)
                 row = self._builder.build(samples)
-                spectrum = self._analyzer.analyze(samples)
+                if self._spectrum_enabled:
+                    spectrum = self._analyzer.analyze(samples)
         if row is None:
             row = [0.0] * POINTS
         if spectrum is None:
@@ -96,6 +98,11 @@ class VisualizerEngine:
     def set_smooth(self, smooth: float) -> None:
         with self._lock:
             self._smoother.set_smooth(smooth)
+
+    def set_spectrum_enabled(self, enabled: bool) -> None:
+        """Включает расчёт спектра только для спектральных стилей."""
+        with self._lock:
+            self._spectrum_enabled = bool(enabled)
 
     @property
     def builder(self) -> FrameBuilder:

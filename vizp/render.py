@@ -96,6 +96,29 @@ _ZERO_ROW = (0.0,) * POINTS
 _WATERFALL_CURVE = tuple(round(255.0 * (value / 255.0) ** 1.1) for value in range(256))
 
 
+def _build_waterfall_lookup(ramp: str) -> tuple[str, ...]:
+    """Быстрый перевод яркости 0..1 в символ спектрограммы."""
+    chars: list[str] = []
+    for index in range(256):
+        value = index / 255.0
+        if value <= 0.05:
+            chars.append(" ")
+            continue
+        mapped = (value - 0.05) / 0.95
+        if mapped > 1.0:
+            mapped = 1.0
+        mapped = mapped**0.85
+        level = min(3, max(1, math.ceil(mapped * 3.0)))
+        chars.append(ramp[level])
+    return tuple(chars)
+
+
+_WATERFALL_LOOKUPS = {
+    "ascii": _build_waterfall_lookup(" .:*"),
+    "blocks": _build_waterfall_lookup(" ·•●"),
+}
+
+
 def parse_color(value: str) -> tuple[int, int, int] | None:
     """Разбирает --color. None означает автоматический hue-цикл."""
     text = str(value or "").strip().lower()
@@ -334,6 +357,7 @@ def _spectrum_envelope(
     gain: float,
     trail_count: int,
     trail_decay: float,
+    with_peaks: bool = True,
 ) -> tuple[list[float], list[float], list[list[float]]]:
     """Сглаживает полосы по частоте и времени и считает затухающие пики."""
     resampled = [_smooth_bands(_resample_bands(row, band_count)) for row in spectrum_rows]
@@ -351,6 +375,10 @@ def _spectrum_envelope(
             alpha = attack if sample > level else release
             level += (sample - level) * alpha
         level = max(0.0, min(1.0, level * gain))
+        levels.append(level)
+        if not with_peaks:
+            peaks.append(level)
+            continue
         peak = 0.0
         for age in range(peak_ages):
             factor = 1.0 - (age * decay_speed) / peak_ages
@@ -359,9 +387,7 @@ def _spectrum_envelope(
             value = resampled[age][band] * factor
             if value > peak:
                 peak = value
-        peak = max(level, max(0.0, min(1.0, peak * gain)))
-        levels.append(level)
-        peaks.append(peak)
+        peaks.append(max(level, max(0.0, min(1.0, peak * gain))))
     return levels, peaks, resampled
 
 
@@ -397,7 +423,10 @@ def _render_bars(
             bar_widths[bar_count // 2] += 1
             bar_widths[-1] += 1
 
-    levels, _, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
+    base_levels, _, _ = _spectrum_envelope(
+        spectrum_rows, SPECTRUM_BANDS, gain, trail_count, trail_decay, with_peaks=False
+    )
+    levels = _resample_bands(base_levels, bar_count)
     grid = [" "] * (width * height)
     ascii_mode = charset == "ascii"
 
@@ -527,7 +556,9 @@ def _render_radial(
     charset: str,
 ) -> AsciiFrame:
     """Симметричный полярный спектр: плавная залитая форма и тусклое кольцо."""
-    levels, _, _ = _spectrum_envelope(spectrum_rows, _RADIAL_BANDS, gain, trail_count, trail_decay)
+    levels, _, _ = _spectrum_envelope(
+        spectrum_rows, _RADIAL_BANDS, gain, trail_count, trail_decay, with_peaks=False
+    )
     mapped = [max(0.0, min(1.0, (level - 0.03) / 0.97)) ** 0.78 for level in levels]
     ascii_mode = charset == "ascii"
     geometry = _radial_geometry(width, height)
@@ -590,7 +621,11 @@ def _render_dots(
 ) -> AsciiFrame:
     """Точечная LED-матрица: ровные столбцы и падающие пики."""
     dot_cols = max(1, (width + 1) // 2)
-    levels, peaks, _ = _spectrum_envelope(spectrum_rows, dot_cols, gain, trail_count, trail_decay)
+    base_levels, base_peaks, _ = _spectrum_envelope(
+        spectrum_rows, SPECTRUM_BANDS, gain, trail_count, trail_decay
+    )
+    levels = _resample_bands(base_levels, dot_cols)
+    peaks = _resample_bands(base_peaks, dot_cols)
     grid = [" "] * (width * height)
     ascii_mode = charset == "ascii"
     dot = "*" if ascii_mode else "•"
@@ -643,7 +678,7 @@ def _render_waterfall(
 
     dot_cols = max(1, (width + 1) // 2)
     positions = _dot_positions(width, dot_cols)
-    ramp = " .:*" if charset == "ascii" else " ·•●"
+    lookup = _WATERFALL_LOOKUPS[charset]
     max_age = HISTORY_ROWS - 1
     fade_strength = 0.35 + 0.35 * max(0.0, min(1.0, trail_decay))
     age_taps: list[tuple[int, int, float, float]] = []
@@ -673,20 +708,23 @@ def _render_waterfall(
             break
         row_low = timed[age_low]
         row_high = timed[age_high]
-        for y, (band_low, band_high, band_fraction) in enumerate(band_taps):
-            value_low = row_low[band_low] + (row_low[band_high] - row_low[band_low]) * band_fraction
-            value_high = (
-                row_high[band_low] + (row_high[band_high] - row_high[band_low]) * band_fraction
-            )
-            value = (value_low + (value_high - value_low) * age_fraction) * gain * fade
-            if value <= 0.0:
-                continue
-            value = max(0.0, min(1.0, (value - 0.05) / 0.95))
-            if value <= 0.0:
-                continue
-            value = value**0.85
-            index = min(3, max(1, math.ceil(value * 3.0)))
-            grid[y * width + x] = ramp[index]
+        blended = [
+            row_low[band] + (row_high[band] - row_low[band]) * age_fraction
+            for band in range(SPECTRUM_BANDS)
+        ]
+        fade_gain = gain * fade
+        cell_y = x
+        for y in range(height):
+            band_low, band_high, band_fraction = band_taps[y]
+            value = blended[band_low]
+            if band_high != band_low:
+                value += (blended[band_high] - value) * band_fraction
+            value *= fade_gain
+            if value > 0.0:
+                glyph = lookup[255] if value >= 1.0 else lookup[int(value * 255.0)]
+                if glyph != " ":
+                    grid[cell_y] = glyph
+            cell_y += width
 
     return AsciiFrame(width, height, "".join(grid))
 

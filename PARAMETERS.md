@@ -427,7 +427,7 @@ vizp --benchmark --seconds 60
 
 ## 11. Проверки
 
-- `pytest`: 216 headless-тестов.
+- `pytest`: 217 headless-тестов.
 - `ruff check` и `ruff format --check` без ошибок.
 - `python -m compileall` без ошибок.
 - Все восемь примеров команд из задания запущены в PTY с поддельным

@@ -127,3 +127,16 @@ def test_engine_snapshot_includes_spectrum_history() -> None:
         engine.tick(now=ring.last_chunk_at + 2.0)
     paused = engine.snapshot()
     assert all(value == 0.0 for row in paused.spectrum for value in row)
+
+
+def test_engine_can_skip_spectrum_analysis_for_wave() -> None:
+    ring = SampleRing(rate=48000, seconds=0.2)
+    fill_sine(ring)
+    engine = VisualizerEngine(ring, sample_rate=48000)
+    moment = ring.last_chunk_at + 0.01
+    engine.set_spectrum_enabled(False)
+    snapshot = engine.tick(now=moment)
+    assert any(abs(value) > 0.1 for value in snapshot.rows[0])
+    assert all(value == 0.0 for row in snapshot.spectrum for value in row)
+    engine.set_spectrum_enabled(True)
+    assert max(engine.tick(now=moment + 0.01).spectrum[0]) > 0.3

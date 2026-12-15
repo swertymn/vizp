@@ -62,6 +62,7 @@ def _apply_settings(
     engine: VisualizerEngine, screen: AnsiScreen, settings: RuntimeSettings
 ) -> None:
     engine.set_smooth(settings.smooth)
+    engine.set_spectrum_enabled(settings.style != "wave")
     screen.fixed_rgb = settings.color_rgb
     screen.gradient = settings.gradient
     screen.force_repaint()
@@ -232,6 +233,7 @@ def run_visualizer(args) -> int:
             sample_rate=source.ring.rate,
             smooth=settings.smooth,
         )
+        engine.set_spectrum_enabled(settings.style != "wave")
         engine.start()
         return _render_loop(
             source,
