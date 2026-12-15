@@ -1,9 +1,11 @@
 [English](README.md) · [Русский](README.ru.md)
 
-[![Release](https://img.shields.io/github/v/release/swertymn/vizp?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/vizp/releases)
-[![CI](https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/vizp/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+<p align="center">
+  <a href="https://github.com/swertymn/vizp/releases"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=flat-square&label=release&color=7c5cff" alt="Release"></a>
+  <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square" alt="Python">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="License"></a>
+</p>
 
 ![vizp demo](docs/demo.gif)
 
@@ -168,7 +170,7 @@ For detailed installation, update and removal instructions, see
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+GPL-3.0. See [LICENSE](LICENSE).
 
 ---
 
