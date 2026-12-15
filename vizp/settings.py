@@ -36,7 +36,8 @@ PANEL_LABEL_WIDTH = 21
 
 GRADIENT_LABELS = {
     "none": "none / нет",
-    "vertical": "vert. mirror / верт.",
+    "vertical": "vertical / верт.",
+    "vertical-mirror": "vert. mirror / верт. зерк.",
     "horizontal": "horizontal / гориз.",
     "horizontal-mirror": "horiz. mirror / гориз. зерк.",
 }
@@ -75,8 +76,8 @@ DEFAULT_STYLE_COLORS = {
 }
 DEFAULT_STYLE_GRADIENTS = {
     "wave": "none",
-    "bars": "horizontal-mirror",
-    "radial": "vertical",
+    "bars": "vertical",
+    "radial": "vertical-mirror",
     "dots": "horizontal",
     "waterfall": "horizontal-mirror",
 }

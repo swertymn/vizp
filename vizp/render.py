@@ -32,7 +32,7 @@ _LOWER_BLOCK_RAMP = " ▁▂▃▄▅▆▇█"
 CHARSETS = {"ascii": ASCII_RAMP, "blocks": BLOCK_RAMP}
 DEFAULT_CHARSET = "blocks"
 RAMP = ASCII_RAMP  # историческое имя для ASCII-режима
-GRADIENTS = ("none", "vertical", "horizontal", "horizontal-mirror")
+GRADIENTS = ("none", "vertical", "vertical-mirror", "horizontal", "horizontal-mirror")
 LINE_STYLES = ("full", "thin")
 VISUAL_STYLES = ("wave", "bars", "radial", "dots", "waterfall")
 GRADIENT_SPREAD = 100.0
@@ -366,20 +366,24 @@ def _render_bars(
     bar_width = 3 if width >= 16 else 2 if width >= 8 else 1
     if bar_width == 1:
         bar_count = max(1, width)
+        bar_widths = [1] * bar_count
         gap_widths: list[int] = []
     else:
         slot_width = bar_width + 1
         bar_count = max(1, (width + 1) // slot_width)
-        gap_count = max(0, bar_count - 1)
-        gap_widths = [1] * gap_count
-        used = bar_count * bar_width + sum(gap_widths)
-        remainder = width - used
-        for index in range(max(0, remainder)):
-            if gap_count:
-                gap_widths[index % gap_count] += 1
-            else:
-                bar_width += 1
-                break
+        bar_widths = [bar_width] * bar_count
+        gap_widths = [1] * (bar_count - 1)
+        used = sum(bar_widths) + sum(gap_widths)
+        leftover = width - used
+        if leftover == 1:
+            bar_widths[bar_count // 2] += 1
+        elif leftover == 2:
+            bar_widths[0] += 1
+            bar_widths[-1] += 1
+        elif leftover == 3:
+            bar_widths[0] += 1
+            bar_widths[bar_count // 2] += 1
+            bar_widths[-1] += 1
 
     levels, _, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
     grid = [" "] * (width * height)
@@ -389,13 +393,13 @@ def _render_bars(
     cursor = 0
     for index in range(bar_count):
         x_positions.append(cursor)
-        cursor += bar_width
+        cursor += bar_widths[index]
         if gap_widths and index < bar_count - 1:
             cursor += gap_widths[index]
 
     for index in range(bar_count):
         x0 = x_positions[index]
-        x1 = min(width, x0 + bar_width)
+        x1 = min(width, x0 + bar_widths[index])
         if x0 >= width:
             continue
         level = max(0.0, min(1.0, levels[index]))
@@ -550,6 +554,19 @@ def _render_radial(
     return AsciiFrame(width, height, "".join(grid))
 
 
+def _dot_positions(width: int, count: int) -> list[int]:
+    """Позиции точек, заполняющие всю ширину кадра."""
+    if count <= 0:
+        return []
+    positions = [0]
+    for index in range(1, count):
+        step = 2
+        if width % 2 == 0 and index == count - 1:
+            step = 3
+        positions.append(positions[-1] + step)
+    return positions
+
+
 def _render_dots(
     spectrum_rows: Sequence[Sequence[float]],
     width: int,
@@ -566,11 +583,10 @@ def _render_dots(
     ascii_mode = charset == "ascii"
     dot = "*" if ascii_mode else "•"
     peak_dot = "#" if ascii_mode else "●"
-    span = (dot_cols - 1) * 2 + 1
-    left = max(0, (width - span) // 2)
+    positions = _dot_positions(width, dot_cols)
 
     for col in range(dot_cols):
-        x = left + col * 2
+        x = positions[col]
         if x >= width:
             break
         level = max(0.0, min(1.0, (levels[col] - 0.02) / 0.98))
@@ -614,8 +630,7 @@ def _render_waterfall(
         )
 
     dot_cols = max(1, (width + 1) // 2)
-    span = (dot_cols - 1) * 2 + 1
-    left = max(0, (width - span) // 2)
+    positions = _dot_positions(width, dot_cols)
     ramp = " .:*" if charset == "ascii" else " ·•●"
     max_age = HISTORY_ROWS - 1
     fade_strength = 0.35 + 0.35 * max(0.0, min(1.0, trail_decay))
@@ -641,7 +656,7 @@ def _render_waterfall(
 
     grid = [" "] * (width * height)
     for col, (age_low, age_high, age_fraction, fade) in enumerate(age_taps):
-        x = left + col * 2
+        x = positions[col]
         if x >= width:
             break
         row_low = timed[age_low]
@@ -919,7 +934,10 @@ class AnsiScreen:
     def _row_sgr(self, base_hls: tuple[float, float, float], y: int, height: int) -> bytes:
         if height <= 1:
             return self._sgr(base_hls)
-        t = abs(y - (height - 1) / 2.0) / ((height - 1) / 2.0)
+        if self.gradient == "vertical-mirror":
+            t = abs(y - (height - 1) / 2.0) / ((height - 1) / 2.0)
+        else:
+            t = y / (height - 1)
         return self._sgr(base_hls, GRADIENT_SPREAD * t)
 
     def draw(self, frame: AsciiFrame, hue: float) -> int:
@@ -932,7 +950,7 @@ class AnsiScreen:
         base_hls = self._base_hls(hue) if gradient else None
         band_sgrs = (
             self._band_sgrs(base_hls)
-            if base_hls is not None and self.gradient != "vertical"
+            if base_hls is not None and self.gradient not in ("vertical", "vertical-mirror")
             else None
         )
 
@@ -986,7 +1004,7 @@ class AnsiScreen:
         if not self.color or base_hls is None:
             chunks.append(row[start:end].encode("utf-8"))
             return
-        if self.gradient == "vertical":
+        if self.gradient in ("vertical", "vertical-mirror"):
             chunks.append(self._row_sgr(base_hls, y, frame.height))
             chunks.append(row[start:end].encode("utf-8"))
             return

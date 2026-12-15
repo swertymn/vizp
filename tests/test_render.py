@@ -257,6 +257,21 @@ def test_bars_fill_screen_without_peak_caps() -> None:
     bottom = frame.row(frame.height - 1)
     assert bottom[0] != " "
     assert bottom[-1] != " "
+    assert "  " not in bottom
+
+
+def test_dots_fill_screen() -> None:
+    frame = render_frame(
+        [zeros() for _ in range(HISTORY_ROWS)],
+        110,
+        28,
+        charset="blocks",
+        style="dots",
+        spectrum=varied_spectrum(),
+    )
+    bottom = frame.row(frame.height - 1)
+    assert bottom[0] != " "
+    assert bottom[-1] != " "
 
 
 @pytest.mark.parametrize("style", [style for style in VISUAL_STYLES if style != "wave"])
@@ -572,7 +587,7 @@ def _gradient_frame() -> AsciiFrame:
 
 def test_ansi_screen_gradient_modes_produce_multiple_colors() -> None:
     frame = _gradient_frame()
-    for gradient in ("vertical", "horizontal", "horizontal-mirror"):
+    for gradient in ("vertical", "vertical-mirror", "horizontal", "horizontal-mirror"):
         output = io.BytesIO()
         screen = AnsiScreen(output, color=True, gradient=gradient)
         screen.draw(frame, 190.0)
@@ -605,6 +620,7 @@ def test_ansi_screen_gradient_without_color() -> None:
 
 def test_gradient_constants() -> None:
     assert "vertical" in GRADIENTS
+    assert "vertical-mirror" in GRADIENTS
     assert "horizontal" in GRADIENTS
     assert "horizontal-mirror" in GRADIENTS
 

@@ -17,7 +17,7 @@ interface — the whole screen is dedicated to the visualization.
 ## Features
 
 - Five styles: `wave` — the classic PSP wave, `bars` — a full-screen spectrum
-  equalizer with smooth tops, `radial` — a symmetric filled polar spectrum
+  equalizer with even spacing, `radial` — a symmetric filled polar spectrum
   with a guide ring, `dots` — a LED-style dot-matrix spectrum, `waterfall` —
   a scrolling dot-matrix time-frequency spectrogram.
 - Color and gradient are configured separately for every visualizer and are
@@ -146,7 +146,7 @@ run.
 | `--sensitivity DB` | sensitivity in dB, -20..20 |
 | `--smooth VALUE` | smoothing, 0..1 |
 | `--trail-decay VALUE` | trail decay, 0..1 |
-| `--gradient MODE` | `none`, `vertical`, `horizontal`, `horizontal-mirror` |
+| `--gradient MODE` | `none`, `vertical`, `vertical-mirror`, `horizontal`, `horizontal-mirror` |
 | `--line STYLE` | `full` (default) or `thin` (half-blocks `▀`/`▄`) |
 | `--style STYLE` | `wave`, `bars`, `radial`, `dots`, `waterfall` |
 | `--color COLOR` | `auto`, a name, `#RRGGBB`, `R,G,B` or a hue `0..360` |

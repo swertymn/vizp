@@ -17,7 +17,7 @@
 ## Возможности
 
 - Пять стилей: `wave` — классическая волна PSP, `bars` — полноэкранный
-  спектральный эквалайзер с плавными верхушками, `radial` — симметричный
+  спектральный эквалайзер с равными промежутками, `radial` — симметричный
   залитый полярный спектр с опорным кольцом, `dots` — LED-матрица спектра,
   `waterfall` — точечная скользящая спектрограмма время-частота.
 - Цвет и градиент настраиваются отдельно для каждого визуализатора и
@@ -145,7 +145,7 @@ vizp
 | `--sensitivity DB` | чувствительность в дБ, -20..20 |
 | `--smooth VALUE` | сглаживание 0..1 |
 | `--trail-decay VALUE` | затухание следов 0..1 |
-| `--gradient MODE` | `none`, `vertical`, `horizontal`, `horizontal-mirror` |
+| `--gradient MODE` | `none`, `vertical`, `vertical-mirror`, `horizontal`, `horizontal-mirror` |
 | `--line STYLE` | `full` (по умолчанию) или `thin` (полублоки `▀`/`▄`) |
 | `--style STYLE` | `wave`, `bars`, `radial`, `dots`, `waterfall` |
 | `--color COLOR` | `auto`, имя, `#RRGGBB`, `R,G,B` или оттенок `0..360` |

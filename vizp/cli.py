@@ -131,7 +131,7 @@ white, orange, purple, pink, teal, lime, gray), #RRGGBB, R,G,B
         choices=GRADIENTS,
         default="none",
         metavar="MODE",
-        help="градиент: none, vertical, horizontal, horizontal-mirror",
+        help="градиент: none, vertical, vertical-mirror, horizontal, horizontal-mirror",
     )
     parser.add_argument(
         "--sensitivity",

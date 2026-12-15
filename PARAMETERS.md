@@ -18,7 +18,7 @@
 | `--sensitivity DB` | `0` | Чувствительность в дБ, `-20..20` |
 | `--smooth VALUE` | `0` | Сглаживание строк, `0..1` |
 | `--trail-decay VALUE` | `0.5` | Затухание следов по возрасту, `0..1` |
-| `--gradient MODE` | `none` | Градиент: none/vertical/horizontal/horizontal-mirror |
+| `--gradient MODE` | `none` | Градиент: none/vertical/vertical-mirror/horizontal/horizontal-mirror |
 | `--color COLOR` | `auto` | Цвет: auto/имя/HEX/RGB/оттенок |
 | `--no-color` | выкл. | Отключить ANSI-цвет; несовместим с `--color` |
 | `--ascii` | выкл. | ASCII-символы вместо блоков `░▒▓█` |
@@ -98,7 +98,8 @@ vizp --benchmark --seconds 60
 | Режим | Геометрия |
 |---|---|
 | `none` | Один цвет на кадр (по умолчанию) |
-| `vertical` | По Y, зеркально относительно середины экрана |
+| `vertical` | По Y, сверху вниз |
+| `vertical-mirror` | По Y, зеркально относительно середины экрана |
 | `horizontal` | По X, слева направо |
 | `horizontal-mirror` | По X, зеркально относительно центра |
 
@@ -210,7 +211,7 @@ vizp --benchmark --seconds 60
 | `SPECTRUM_FLOOR_DB` | `-42` | Нижний порог шкалы спектра |
 | `LINE_STYLES` | `full, thin` | Стили текущей линии |
 | `VISUAL_STYLES` | `wave, bars, radial, dots, waterfall` | Стили визуализации |
-| `GRADIENTS` | `none, vertical, horizontal, horizontal-mirror` | Режимы градиента |
+| `GRADIENTS` | `none, vertical, vertical-mirror, horizontal, horizontal-mirror` | Режимы градиента |
 | `GRADIENT_SPREAD` | `100°` | Размах оттенка градиента |
 | `GRADIENT_BANDS` | `24` | Полос квантования по X |
 
@@ -424,7 +425,7 @@ vizp --benchmark --seconds 60
 
 ## 11. Проверки
 
-- `pytest`: 209 headless-тестов.
+- `pytest`: 210 headless-тестов.
 - `ruff check` и `ruff format --check` без ошибок.
 - `python -m compileall` без ошибок.
 - Все восемь примеров команд из задания запущены в PTY с поддельным
@@ -435,7 +436,7 @@ vizp --benchmark --seconds 60
 - Все пять стилей на 160×48 держат 144.00 FPS; самый тяжёлый — waterfall.
 - Установщик проверен во временном префиксе, включая путь с пробелами;
   `.deb` и переносимый архив собраны и распакованы.
-- Градиенты `vertical`, `horizontal`, `horizontal-mirror`: 144.00 FPS
+- Градиенты `vertical`, `vertical-mirror`, `horizontal`, `horizontal-mirror`: 144.00 FPS
   в 5-секундных headless-замерах.
 - F1 проверен в PTY: панель открывается поверх визуализации, значение
   чувствительности меняется стрелкой, визуализация продолжает выводиться,

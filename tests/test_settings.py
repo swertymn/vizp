@@ -116,6 +116,8 @@ def test_settings_panel_changes_values() -> None:
     panel.handle("right", settings)
     assert settings.gradient == "vertical"
     panel.handle("right", settings)
+    assert settings.gradient == "vertical-mirror"
+    panel.handle("right", settings)
     assert settings.gradient == "horizontal"
     panel.handle("right", settings)
     assert settings.gradient == "horizontal-mirror"
@@ -372,12 +374,12 @@ def test_style_specific_color_and_gradient_are_independent() -> None:
     settings.style = "bars"
     settings.sync_style()
     assert settings.color_label == "cyan"
-    assert settings.gradient == "horizontal-mirror"
+    assert settings.gradient == "vertical"
 
     settings.style = "radial"
     settings.sync_style()
     assert settings.color_label == "magenta"
-    assert settings.gradient == "vertical"
+    assert settings.gradient == "vertical-mirror"
 
     settings.style = "dots"
     settings.sync_style()
