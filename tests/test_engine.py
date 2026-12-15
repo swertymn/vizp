@@ -90,6 +90,22 @@ def test_engine_smooth_keeps_recent_signal_on_pause() -> None:
     assert any(abs(value) > 0.05 for value in soft_row)
 
 
+def test_engine_smooth_keeps_recent_spectrum_on_pause() -> None:
+    ring = SampleRing(rate=48000, seconds=0.2)
+    fill_sine(ring)
+    sharp = VisualizerEngine(ring, sample_rate=48000, smooth=0.0)
+    soft = VisualizerEngine(ring, sample_rate=48000, smooth=1.0)
+    moment = ring.last_chunk_at + 0.01
+    sharp.tick(now=moment)
+    soft.tick(now=moment)
+    ring.write_mono([0.0] * 1024)
+    pause = max(ring.last_chunk_at + 0.01, moment + 1.0 / 30.0)
+    sharp_spectrum = sharp.tick(now=pause).spectrum[0]
+    soft_spectrum = soft.tick(now=pause).spectrum[0]
+    assert all(value == 0.0 for value in sharp_spectrum)
+    assert max(soft_spectrum) > 0.05
+
+
 def test_engine_requires_positive_history_rate() -> None:
     with pytest.raises(ValueError):
         VisualizerEngine(None, history_hz=0)

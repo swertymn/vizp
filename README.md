@@ -22,10 +22,11 @@ interface — the whole screen is dedicated to the visualization.
   equalizer with even spacing, `radial` — a symmetric filled polar spectrum
   with a guide ring, `dots` — a LED-style dot-matrix spectrum, `waterfall` —
   a scrolling dot-matrix time-frequency spectrogram.
-- Color and gradient are configured separately for every visualizer and are
-  remembered when you switch styles.
+- Every visualizer remembers its own color, gradient, sensitivity, smoothing,
+  trail count, trail decay and symbol set when you switch styles.
 - A 32-row history: the number of trails and their decay speed are configurable.
-- Sensitivity, smoothing, FPS and line thickness.
+- The F1 panel shows only the settings that actually affect the current style.
+- Smoothing works for both the wave and spectral styles; FPS is global.
 - Automatic hue cycle or 18 named colors in rainbow order in the F1 panel,
   plus HEX/RGB/hue; vertical and horizontal gradients.
 - Density blocks `░▒▓█` (plus `▁▂▃▄▅▆▇▀▄▔` for bars and smooth edges, and
@@ -130,9 +131,11 @@ In the panel:
 | `F2` | switch the style |
 | `F1`, `Esc` or `q` | close the panel |
 
-The panel controls sensitivity, smoothing, trails, decay, gradient, color,
-symbols, line style, visual style and FPS. Changes apply immediately and are
-saved to `~/.config/vizp/settings.json` (or
+The panel shows only the settings relevant to the current style: trails for
+`wave` and `dots`, line style only for `wave` with block symbols, and the
+visual style and FPS for every style. Every style keeps its own sensitivity,
+smoothing, trail, decay, color, gradient and symbol set; FPS is shared.
+Changes apply immediately and are saved to `~/.config/vizp/settings.json` (or
 `$XDG_CONFIG_HOME/vizp/settings.json`; the path can be overridden with
 `VIZP_CONFIG`). Explicit command-line options take priority for the current
 run.

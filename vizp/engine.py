@@ -42,6 +42,7 @@ class VisualizerEngine:
         self._spectrum_history = HistoryBuffer(HISTORY_ROWS, SPECTRUM_BANDS)
         self._needed_samples = max(self._builder.window_len, self._analyzer.fft_size)
         self._smoother = RowSmoother(smooth)
+        self._spectrum_smoother = RowSmoother(smooth)
         self._spectrum_enabled = True
         self._last_tick_at = 0.0
         self._stop = threading.Event()
@@ -77,6 +78,7 @@ class VisualizerEngine:
             spectrum = [0.0] * SPECTRUM_BANDS
         dt = moment - self._last_tick_at if self._last_tick_at > 0.0 else 1.0 / self._history_hz
         row = self._smoother.apply(row, dt)
+        spectrum = self._spectrum_smoother.apply(spectrum, dt)
         with self._lock:
             self._history.push(row)
             self._spectrum_history.push(spectrum)
@@ -93,11 +95,13 @@ class VisualizerEngine:
             self._history.reset()
             self._spectrum_history.reset()
             self._smoother.reset()
+            self._spectrum_smoother.reset()
             self._last_tick_at = 0.0
 
     def set_smooth(self, smooth: float) -> None:
         with self._lock:
             self._smoother.set_smooth(smooth)
+            self._spectrum_smoother.set_smooth(smooth)
 
     def set_spectrum_enabled(self, enabled: bool) -> None:
         """Включает расчёт спектра только для спектральных стилей."""

@@ -87,10 +87,109 @@ DEFAULT_STYLE_GRADIENTS = {
     "dots": "horizontal",
     "waterfall": "horizontal-mirror",
 }
+PROFILE_DEFAULTS = {
+    "sensitivity": 0.0,
+    "smooth": 0.0,
+    "trail": DEFAULT_TRAIL,
+    "trail_decay": TRAIL_DECAY_DEFAULT,
+    "charset": DEFAULT_CHARSET,
+    "line": "full",
+}
+DEFAULT_STYLE_SETTINGS = {style: dict(PROFILE_DEFAULTS) for style in VISUAL_STYLES}
+STYLE_FIELDS = {
+    "wave": (
+        "sensitivity",
+        "smooth",
+        "trail",
+        "trail_decay",
+        "gradient",
+        "color",
+        "charset",
+        "line",
+        "style",
+        "fps",
+    ),
+    "bars": (
+        "sensitivity",
+        "smooth",
+        "trail_decay",
+        "gradient",
+        "color",
+        "charset",
+        "style",
+        "fps",
+    ),
+    "radial": (
+        "sensitivity",
+        "smooth",
+        "trail_decay",
+        "gradient",
+        "color",
+        "charset",
+        "style",
+        "fps",
+    ),
+    "dots": (
+        "sensitivity",
+        "smooth",
+        "trail",
+        "trail_decay",
+        "gradient",
+        "color",
+        "charset",
+        "style",
+        "fps",
+    ),
+    "waterfall": (
+        "sensitivity",
+        "smooth",
+        "trail_decay",
+        "gradient",
+        "color",
+        "charset",
+        "style",
+        "fps",
+    ),
+}
 
 
 def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
+
+
+def _number(value: object, low: float, high: float, default: float) -> float:
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(result):
+        return default
+    return _clamp(result, low, high)
+
+
+def _sanitize_profile(raw: object, fallback: dict[str, object]) -> dict[str, object]:
+    source = raw if isinstance(raw, dict) else {}
+    base = dict(fallback)
+    try:
+        trail = int(source.get("trail", base["trail"]))
+    except (TypeError, ValueError):
+        trail = int(base["trail"])
+    charset = str(source.get("charset", base["charset"]) or DEFAULT_CHARSET)
+    if charset not in CHARSET_OPTIONS:
+        charset = DEFAULT_CHARSET
+    line_style = str(source.get("line", base["line"]) or "full")
+    if line_style not in LINE_STYLES:
+        line_style = "full"
+    return {
+        "sensitivity": _number(
+            source.get("sensitivity"), SENSITIVITY_MIN, SENSITIVITY_MAX, float(base["sensitivity"])
+        ),
+        "smooth": _number(source.get("smooth"), 0.0, 1.0, float(base["smooth"])),
+        "trail": int(_clamp(trail, 0, MAX_TRAIL)),
+        "trail_decay": _number(source.get("trail_decay"), 0.0, 1.0, float(base["trail_decay"])),
+        "charset": charset,
+        "line": line_style,
+    }
 
 
 def config_path() -> Path:
@@ -140,28 +239,34 @@ def explicit_options(argv: list[str]) -> set[str]:
 
 def apply_saved_settings(args, saved: RuntimeSettings, explicit: set[str]) -> None:
     """Применяет сохранённые настройки к аргументам, не перекрывая явный CLI."""
+    if "--style" not in explicit:
+        args.style = saved.style
+    profiles = saved.profile_snapshot()
+    selected_style = str(getattr(args, "style", "wave") or "wave")
+    if selected_style not in VISUAL_STYLES:
+        selected_style = "wave"
+    profile = profiles[selected_style]
     if "--sensitivity" not in explicit:
-        args.sensitivity = saved.sensitivity
+        args.sensitivity = profile["sensitivity"]
     if "--smooth" not in explicit:
-        args.smooth = saved.smooth
+        args.smooth = profile["smooth"]
     if "--trail" not in explicit:
-        args.trail = saved.trail
+        args.trail = profile["trail"]
     if "--trail-decay" not in explicit:
-        args.trail_decay = saved.trail_decay
+        args.trail_decay = profile["trail_decay"]
     if "--gradient" not in explicit:
         args.gradient = saved.gradient
     if "--color" not in explicit:
         args.color = saved.color_label
     if "--ascii" not in explicit:
-        args.ascii = saved.charset == "ascii"
+        args.ascii = profile["charset"] == "ascii"
     if "--line" not in explicit:
-        args.line = saved.line_style
-    if "--style" not in explicit:
-        args.style = saved.style
+        args.line = profile["line"]
     if "--fps" not in explicit:
         args.fps = saved.fps
     args.style_colors = dict(saved.style_colors)
     args.style_gradients = dict(saved.style_gradients)
+    args.style_settings = profiles
     args.color_explicit = "--color" in explicit
     args.gradient_explicit = "--gradient" in explicit
 
@@ -181,10 +286,52 @@ class RuntimeSettings:
     fps: int = 144
     style_colors: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_STYLE_COLORS))
     style_gradients: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_STYLE_GRADIENTS))
+    style_settings: dict[str, dict[str, object]] = field(
+        default_factory=lambda: {style: dict(PROFILE_DEFAULTS) for style in VISUAL_STYLES}
+    )
+
+    def current_profile(self) -> dict[str, object]:
+        return {
+            "sensitivity": float(self.sensitivity),
+            "smooth": float(self.smooth),
+            "trail": int(self.trail),
+            "trail_decay": float(self.trail_decay),
+            "charset": self.charset,
+            "line": self.line_style,
+        }
+
+    def store_style_fields(self) -> None:
+        """Сохраняет текущие визуальные параметры в профиль активного стиля."""
+        style = self.style if self.style in VISUAL_STYLES else "wave"
+        self.style_settings[style] = self.current_profile()
+
+    def profile_snapshot(self) -> dict[str, dict[str, object]]:
+        """Полный снимок профилей всех стилей с актуальным активным профилем."""
+        profiles: dict[str, dict[str, object]] = {}
+        for style in VISUAL_STYLES:
+            raw = self.style_settings.get(style)
+            profiles[style] = _sanitize_profile(raw, DEFAULT_STYLE_SETTINGS[style])
+        active = self.style if self.style in VISUAL_STYLES else "wave"
+        profiles[active] = _sanitize_profile(self.current_profile(), DEFAULT_STYLE_SETTINGS[active])
+        return profiles
+
+    def switch_style(self, style: str) -> None:
+        """Запоминает настройки текущего стиля и загружает настройки нового."""
+        self.store_style_fields()
+        self.style = style if style in VISUAL_STYLES else "wave"
+        self.sync_style()
 
     def sync_style(self) -> None:
-        """Подставляет цвет и градиент текущего визуализатора."""
+        """Подставляет настройки, цвет и градиент текущего визуализатора."""
         style = self.style if self.style in VISUAL_STYLES else "wave"
+        profile = _sanitize_profile(self.style_settings.get(style), DEFAULT_STYLE_SETTINGS[style])
+        self.style_settings[style] = profile
+        self.sensitivity = float(profile["sensitivity"])
+        self.smooth = float(profile["smooth"])
+        self.trail = int(profile["trail"])
+        self.trail_decay = float(profile["trail_decay"])
+        self.charset = str(profile["charset"])
+        self.line_style = str(profile["line"])
         color_label = self.style_colors.get(style, "auto")
         gradient = self.style_gradients.get(style, "none")
         if gradient not in GRADIENT_OPTIONS:
@@ -233,6 +380,27 @@ class RuntimeSettings:
             for key in VISUAL_STYLES:
                 style_gradients.setdefault(key, DEFAULT_STYLE_GRADIENTS[key])
 
+        raw_profiles = getattr(args, "style_settings", None)
+        if not isinstance(raw_profiles, dict):
+            style_settings = {key: dict(PROFILE_DEFAULTS) for key in VISUAL_STYLES}
+        else:
+            style_settings = {}
+            for key in VISUAL_STYLES:
+                raw = raw_profiles.get(key)
+                style_settings[key] = _sanitize_profile(raw, DEFAULT_STYLE_SETTINGS[key])
+        profile = _sanitize_profile(
+            {
+                "sensitivity": getattr(args, "sensitivity", 0.0),
+                "smooth": getattr(args, "smooth", 0.0),
+                "trail": getattr(args, "trail", DEFAULT_TRAIL),
+                "trail_decay": getattr(args, "trail_decay", TRAIL_DECAY_DEFAULT),
+                "charset": "ascii" if bool(getattr(args, "ascii", False)) else "blocks",
+                "line": line_style,
+            },
+            DEFAULT_STYLE_SETTINGS[style],
+        )
+        style_settings[style] = profile
+
         gradient = str(getattr(args, "gradient", "none") or "none")
         if gradient not in GRADIENT_OPTIONS:
             gradient = "none"
@@ -244,19 +412,20 @@ class RuntimeSettings:
             style_gradients[style] = gradient
 
         settings = cls(
-            sensitivity=float(getattr(args, "sensitivity", 0.0)),
-            smooth=float(getattr(args, "smooth", 0.0)),
-            trail=int(getattr(args, "trail", DEFAULT_TRAIL)),
-            trail_decay=float(getattr(args, "trail_decay", TRAIL_DECAY_DEFAULT)),
+            sensitivity=float(profile["sensitivity"]),
+            smooth=float(profile["smooth"]),
+            trail=int(profile["trail"]),
+            trail_decay=float(profile["trail_decay"]),
             gradient=gradient,
             color_label=label,
             color_rgb=rgb,
-            charset="ascii" if bool(getattr(args, "ascii", False)) else "blocks",
-            line_style=line_style,
+            charset=str(profile["charset"]),
+            line_style=str(profile["line"]),
             style=style,
             fps=max(1, int(getattr(args, "fps", 144))),
             style_colors=style_colors,
             style_gradients=style_gradients,
+            style_settings=style_settings,
         )
         settings.sync_style()
         return settings
@@ -264,21 +433,6 @@ class RuntimeSettings:
     @classmethod
     def from_mapping(cls, data: dict) -> RuntimeSettings:
         """Восстанавливает настройки из JSON, мягко исправляя значения."""
-
-        def number(value, low: float, high: float, default: float) -> float:
-            try:
-                result = float(value)
-            except (TypeError, ValueError):
-                return default
-            if not math.isfinite(result):
-                return default
-            return _clamp(result, low, high)
-
-        try:
-            trail = int(data.get("trail", DEFAULT_TRAIL))
-        except (TypeError, ValueError):
-            trail = DEFAULT_TRAIL
-        trail = int(_clamp(trail, 0, MAX_TRAIL))
         try:
             fps = int(data.get("fps", 144))
         except (TypeError, ValueError):
@@ -303,6 +457,29 @@ class RuntimeSettings:
         except ValueError:
             label = "auto"
             rgb = None
+        legacy_profile = _sanitize_profile(
+            {
+                "sensitivity": data.get("sensitivity"),
+                "smooth": data.get("smooth"),
+                "trail": data.get("trail"),
+                "trail_decay": data.get("trail_decay"),
+                "charset": charset,
+                "line": line_style,
+            },
+            PROFILE_DEFAULTS,
+        )
+        style_settings_data = data.get("style_settings")
+        style_settings: dict[str, dict[str, object]] = {}
+        for key in VISUAL_STYLES:
+            raw = style_settings_data.get(key) if isinstance(style_settings_data, dict) else None
+            if isinstance(raw, dict):
+                merged = dict(legacy_profile)
+                for field_name in PROFILE_DEFAULTS:
+                    if field_name in raw:
+                        merged[field_name] = raw[field_name]
+                style_settings[key] = _sanitize_profile(merged, legacy_profile)
+            else:
+                style_settings[key] = dict(legacy_profile)
 
         style_colors_data = data.get("style_colors")
         style_colors = dict(DEFAULT_STYLE_COLORS)
@@ -320,25 +497,22 @@ class RuntimeSettings:
                 if isinstance(value, str) and value in GRADIENT_OPTIONS:
                     style_gradients[key] = value
 
+        active_profile = style_settings[style]
         settings = cls(
-            sensitivity=number(data.get("sensitivity"), SENSITIVITY_MIN, SENSITIVITY_MAX, 0.0),
-            smooth=number(data.get("smooth"), 0.0, 1.0, 0.0),
-            trail=trail,
-            trail_decay=number(
-                data.get("trail_decay"),
-                0.0,
-                1.0,
-                TRAIL_DECAY_DEFAULT,
-            ),
+            sensitivity=float(active_profile["sensitivity"]),
+            smooth=float(active_profile["smooth"]),
+            trail=int(active_profile["trail"]),
+            trail_decay=float(active_profile["trail_decay"]),
             gradient=gradient,
             color_label=label,
             color_rgb=rgb,
-            charset=charset,
-            line_style=line_style,
+            charset=str(active_profile["charset"]),
+            line_style=str(active_profile["line"]),
             style=style,
             fps=fps,
             style_colors=style_colors,
             style_gradients=style_gradients,
+            style_settings=style_settings,
         )
         settings.sync_style()
         return settings
@@ -357,46 +531,68 @@ class RuntimeSettings:
             "fps": self.fps,
             "style_colors": self.style_colors,
             "style_gradients": self.style_gradients,
+            "style_settings": self.profile_snapshot(),
         }
 
 
 class SettingsPanel:
-    """Полноэкранная панель настроек; открывается по F1, закрывается F1/Esc."""
+    """Компактная панель настроек; открывается по F1, закрывается F1/Esc."""
 
     def __init__(self) -> None:
         self.selected = 0
-        self._items = 10
+
+    @staticmethod
+    def visible_fields(settings: RuntimeSettings) -> tuple[str, ...]:
+        style = settings.style if settings.style in VISUAL_STYLES else "wave"
+        fields = STYLE_FIELDS[style]
+        if settings.charset == "ascii":
+            fields = tuple(field for field in fields if field != "line")
+        return fields
+
+    def select(self, field: str, settings: RuntimeSettings) -> None:
+        fields = self.visible_fields(settings)
+        if field in fields:
+            self.selected = fields.index(field)
+        else:
+            self.selected = min(max(0, self.selected), max(0, len(fields) - 1))
+
+    def _normalize_selection(self, fields: tuple[str, ...]) -> None:
+        self.selected = min(max(0, self.selected), max(0, len(fields) - 1))
 
     def handle(self, key: str, settings: RuntimeSettings) -> bool:
+        fields = self.visible_fields(settings)
+        self._normalize_selection(fields)
         if key == "up":
-            self.selected = (self.selected - 1) % self._items
+            self.selected = (self.selected - 1) % len(fields)
             return True
         if key == "down":
-            self.selected = (self.selected + 1) % self._items
+            self.selected = (self.selected + 1) % len(fields)
             return True
         if key not in ("left", "right"):
             return False
         direction = -1 if key == "left" else 1
-        self._adjust(direction, settings)
+        field = fields[self.selected]
+        self._adjust(field, direction, settings)
+        if field == "style":
+            self.select("style", settings)
         return True
 
-    def _adjust(self, direction: int, settings: RuntimeSettings) -> None:
-        index = self.selected
-        if index == 0:
+    def _adjust(self, field: str, direction: int, settings: RuntimeSettings) -> None:
+        if field == "sensitivity":
             settings.sensitivity = _clamp(
                 round(settings.sensitivity + direction, 0),
                 SENSITIVITY_MIN,
                 SENSITIVITY_MAX,
             )
-        elif index == 1:
+        elif field == "smooth":
             settings.smooth = _clamp(round(settings.smooth + direction * SMOOTH_STEP, 2), 0.0, 1.0)
-        elif index == 2:
+        elif field == "trail":
             settings.trail = int(_clamp(settings.trail + direction, 0, MAX_TRAIL))
-        elif index == 3:
+        elif field == "trail_decay":
             settings.trail_decay = _clamp(
                 round(settings.trail_decay + direction * DECAY_STEP, 2), 0.0, 1.0
             )
-        elif index == 4:
+        elif field == "gradient":
             current = (
                 GRADIENT_OPTIONS.index(settings.gradient)
                 if settings.gradient in GRADIENT_OPTIONS
@@ -404,7 +600,7 @@ class SettingsPanel:
             )
             settings.gradient = GRADIENT_OPTIONS[(current + direction) % len(GRADIENT_OPTIONS)]
             settings.style_gradients[settings.style] = settings.gradient
-        elif index == 5:
+        elif field == "color":
             current = (
                 COLOR_OPTIONS.index(settings.color_label)
                 if settings.color_label in COLOR_OPTIONS
@@ -415,49 +611,68 @@ class SettingsPanel:
                 None if settings.color_label == "auto" else parse_color(settings.color_label)
             )
             settings.style_colors[settings.style] = settings.color_label
-        elif index == 6:
+        elif field == "charset":
             current = (
                 CHARSET_OPTIONS.index(settings.charset)
                 if settings.charset in CHARSET_OPTIONS
                 else 0
             )
             settings.charset = CHARSET_OPTIONS[(current + direction) % len(CHARSET_OPTIONS)]
-        elif index == 7:
+        elif field == "line":
             current = (
                 LINE_STYLES.index(settings.line_style) if settings.line_style in LINE_STYLES else 0
             )
             settings.line_style = LINE_STYLES[(current + direction) % len(LINE_STYLES)]
-        elif index == 8:
+        elif field == "style":
             current = VISUAL_STYLES.index(settings.style) if settings.style in VISUAL_STYLES else 0
-            settings.style = VISUAL_STYLES[(current + direction) % len(VISUAL_STYLES)]
-            settings.sync_style()
-        elif index == 9:
+            settings.switch_style(VISUAL_STYLES[(current + direction) % len(VISUAL_STYLES)])
+        elif field == "fps":
             current = (
                 FPS_OPTIONS.index(settings.fps)
                 if settings.fps in FPS_OPTIONS
                 else len(FPS_OPTIONS) - 1
             )
             settings.fps = FPS_OPTIONS[(current + direction) % len(FPS_OPTIONS)]
+        if field in ("sensitivity", "smooth", "trail", "trail_decay", "charset", "line"):
+            settings.store_style_fields()
+
+    def _field_row(self, field: str, settings: RuntimeSettings) -> tuple[str, str]:
+        if field == "sensitivity":
+            return ("Sensitivity / Чувств.", f"{settings.sensitivity:+g} dB")
+        if field == "smooth":
+            return ("Smooth / Сглаж.", f"{settings.smooth:.1f}")
+        if field == "trail":
+            return ("Trails / Следы", str(settings.trail))
+        if field == "trail_decay":
+            return ("Trail decay / Затух.", f"{settings.trail_decay:.2f}")
+        if field == "gradient":
+            return (
+                "Gradient / Градиент",
+                GRADIENT_LABELS.get(settings.gradient, settings.gradient),
+            )
+        if field == "color":
+            return ("Color / Цвет", COLOR_LABELS.get(settings.color_label, settings.color_label))
+        if field == "charset":
+            return ("Symbols / Символы", CHARSET_LABELS.get(settings.charset, settings.charset))
+        if field == "line":
+            return ("Line / Линия", LINE_LABELS.get(settings.line_style, settings.line_style))
+        if field == "style":
+            return ("Visual / Вид", STYLE_LABELS.get(settings.style, settings.style))
+        return ("FPS / Частота", str(settings.fps))
 
     def _rows(self, settings: RuntimeSettings) -> list[tuple[str, str]]:
-        color_label = COLOR_LABELS.get(settings.color_label, settings.color_label)
-        return [
-            ("Sensitivity / Чувств.", f"{settings.sensitivity:+g} dB"),
-            ("Smooth / Сглаж.", f"{settings.smooth:.1f}"),
-            ("Trails / Следы", str(settings.trail)),
-            ("Trail decay / Затух.", f"{settings.trail_decay:.2f}"),
-            ("Gradient / Градиент", GRADIENT_LABELS.get(settings.gradient, settings.gradient)),
-            ("Color / Цвет", color_label),
-            ("Symbols / Символы", CHARSET_LABELS.get(settings.charset, settings.charset)),
-            ("Line / Линия", LINE_LABELS.get(settings.line_style, settings.line_style)),
-            ("Visual / Вид", STYLE_LABELS.get(settings.style, settings.style)),
-            ("FPS / Частота", str(settings.fps)),
-        ]
+        return [self._field_row(field, settings) for field in self.visible_fields(settings)]
 
-    @staticmethod
-    def bounds(width: int, height: int) -> tuple[int, int]:
+    def bounds(
+        self,
+        width: int,
+        height: int,
+        settings: RuntimeSettings | None = None,
+    ) -> tuple[int, int]:
         """Размер компактной панели в левом верхнем углу."""
-        return min(PANEL_WIDTH, max(1, width)), min(PANEL_HEIGHT, max(1, height))
+        row_count = len(self._rows(settings)) if settings is not None else 10
+        required = min(PANEL_HEIGHT, row_count + 3)
+        return min(PANEL_WIDTH, max(1, width)), min(required, max(1, height))
 
     def render(
         self,
@@ -466,9 +681,11 @@ class SettingsPanel:
         color_sgr: bytes | None = None,
     ) -> None:
         width, height = terminal.size()
-        panel_width, panel_height = self.bounds(width, height)
+        panel_width, panel_height = self.bounds(width, height, settings)
         if panel_width < 2 or panel_height < 1:
             return
+        fields = self.visible_fields(settings)
+        self._normalize_selection(fields)
         inner_width = panel_width - 2
         title = " vizp settings / настройки vizp "
         top = "┌" + title[:inner_width].ljust(inner_width, "─") + "┐"

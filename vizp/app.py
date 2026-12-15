@@ -103,7 +103,7 @@ def _render_loop(
                 width, height = terminal.size()
                 last_size = (0, 0)
                 if panel_open:
-                    panel_width, panel_height = panel.bounds(width, height)
+                    panel_width, panel_height = panel.bounds(width, height, settings)
                     screen.set_overlay_rect(0, 0, panel_width, panel_height)
                     panel_dirty = True
 
@@ -111,7 +111,7 @@ def _render_loop(
                 if key == "f1":
                     panel_open = not panel_open
                     if panel_open:
-                        panel_width, panel_height = panel.bounds(width, height)
+                        panel_width, panel_height = panel.bounds(width, height, settings)
                         screen.set_overlay_rect(0, 0, panel_width, panel_height)
                         panel_dirty = True
                     else:
@@ -123,8 +123,7 @@ def _render_loop(
                         last_color_step = None
                     continue
                 if key == "f2":
-                    settings.style = next_visual_style(settings.style)
-                    settings.sync_style()
+                    settings.switch_style(next_visual_style(settings.style))
                     save_settings(settings)
                     _apply_settings(engine, screen, settings)
                     screen.force_repaint()
@@ -132,6 +131,10 @@ def _render_loop(
                     last_version = -1
                     last_size = (0, 0)
                     last_color_step = None
+                    if panel_open:
+                        panel_width, panel_height = panel.bounds(width, height, settings)
+                        screen.set_overlay_rect(0, 0, panel_width, panel_height)
+                        panel.select("style", settings)
                     panel_dirty = panel_open
                     continue
                 if panel_open:
@@ -150,6 +153,8 @@ def _render_loop(
                             if settings != previous:
                                 save_settings(settings)
                                 _apply_settings(engine, screen, settings)
+                                panel_width, panel_height = panel.bounds(width, height, settings)
+                                screen.set_overlay_rect(0, 0, panel_width, panel_height)
                                 new_interval = 1.0 / max(1, settings.fps)
                                 if new_interval != interval:
                                     interval = new_interval

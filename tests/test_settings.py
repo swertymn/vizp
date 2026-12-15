@@ -113,6 +113,12 @@ def test_key_parser_handles_split_f1() -> None:
     assert parser.feed(b"P") == ["f1"]
 
 
+def select_field(panel: SettingsPanel, settings: RuntimeSettings, field: str) -> None:
+    fields = panel.visible_fields(settings)
+    assert field in fields
+    panel.selected = fields.index(field)
+
+
 def test_settings_panel_changes_values() -> None:
     settings = RuntimeSettings()
     panel = SettingsPanel()
@@ -122,17 +128,17 @@ def test_settings_panel_changes_values() -> None:
     panel.handle("left", settings)
     assert settings.sensitivity == 0.0
 
-    panel.selected = 1
+    select_field(panel, settings, "smooth")
     panel.handle("right", settings)
     assert settings.smooth == 0.1
-    panel.selected = 2
+    select_field(panel, settings, "trail")
     panel.handle("left", settings)
     assert settings.trail == 15
-    panel.selected = 3
+    select_field(panel, settings, "trail_decay")
     panel.handle("right", settings)
     assert settings.trail_decay == 0.55
 
-    panel.selected = 4
+    select_field(panel, settings, "gradient")
     panel.handle("right", settings)
     assert settings.gradient == "vertical"
     panel.handle("right", settings)
@@ -142,28 +148,32 @@ def test_settings_panel_changes_values() -> None:
     panel.handle("right", settings)
     assert settings.gradient == "horizontal-mirror"
 
-    panel.selected = 5
+    select_field(panel, settings, "color")
     panel.handle("right", settings)
     assert settings.color_label == "red"
     assert settings.color_rgb == (255, 0, 0)
 
-    panel.selected = 6
-    panel.handle("right", settings)
-    assert settings.charset == "ascii"
-
-    panel.selected = 7
+    select_field(panel, settings, "line")
     panel.handle("right", settings)
     assert settings.line_style == "thin"
     panel.handle("left", settings)
     assert settings.line_style == "full"
 
-    panel.selected = 8
+    select_field(panel, settings, "charset")
+    panel.handle("right", settings)
+    assert settings.charset == "ascii"
+    assert "line" not in panel.visible_fields(settings)
+    panel.handle("left", settings)
+    assert settings.charset == "blocks"
+
+    select_field(panel, settings, "style")
     panel.handle("right", settings)
     assert settings.style == "bars"
+    assert panel.selected == panel.visible_fields(settings).index("style")
     panel.handle("left", settings)
     assert settings.style == "wave"
 
-    panel.selected = 9
+    select_field(panel, settings, "fps")
     start = FPS_OPTIONS.index(settings.fps)
     panel.handle("left", settings)
     assert settings.fps == FPS_OPTIONS[(start - 1) % len(FPS_OPTIONS)]
@@ -412,14 +422,220 @@ def test_panel_updates_current_style_color_and_gradient() -> None:
     settings.sync_style()
     panel = SettingsPanel()
 
-    panel.selected = 5
+    select_field(panel, settings, "color")
     panel.handle("right", settings)
     assert settings.style_colors["waterfall"] == settings.color_label
     assert settings.color_rgb is not None
 
-    panel.selected = 4
+    select_field(panel, settings, "gradient")
     panel.handle("right", settings)
     assert settings.style_gradients["waterfall"] == settings.gradient
+
+
+def test_panel_shows_only_settings_relevant_for_style() -> None:
+    panel = SettingsPanel()
+    expected = {
+        "wave": {
+            "sensitivity",
+            "smooth",
+            "trail",
+            "trail_decay",
+            "gradient",
+            "color",
+            "charset",
+            "line",
+            "style",
+            "fps",
+        },
+        "bars": {
+            "sensitivity",
+            "smooth",
+            "trail_decay",
+            "gradient",
+            "color",
+            "charset",
+            "style",
+            "fps",
+        },
+        "radial": {
+            "sensitivity",
+            "smooth",
+            "trail_decay",
+            "gradient",
+            "color",
+            "charset",
+            "style",
+            "fps",
+        },
+        "dots": {
+            "sensitivity",
+            "smooth",
+            "trail",
+            "trail_decay",
+            "gradient",
+            "color",
+            "charset",
+            "style",
+            "fps",
+        },
+        "waterfall": {
+            "sensitivity",
+            "smooth",
+            "trail_decay",
+            "gradient",
+            "color",
+            "charset",
+            "style",
+            "fps",
+        },
+    }
+    for style, fields in expected.items():
+        settings = RuntimeSettings(style=style)
+        settings.sync_style()
+        assert set(panel.visible_fields(settings)) == fields
+        assert SettingsPanel().bounds(100, 30, settings)[1] == len(fields) + 3
+
+    ascii_wave = RuntimeSettings(charset="ascii")
+    assert "line" not in panel.visible_fields(ascii_wave)
+    assert SettingsPanel().bounds(100, 30, ascii_wave)[1] == 12
+
+
+def test_panel_render_hides_irrelevant_rows() -> None:
+    panel = SettingsPanel()
+    terminal = FakeTerminal()
+    bars = RuntimeSettings(style="bars")
+    bars.sync_style()
+    panel.render(terminal, bars)
+    text = terminal.payload.decode("utf-8")
+    assert "Sensitivity / Чувств." in text
+    assert "Smooth / Сглаж." in text
+    assert "Trail decay / Затух." in text
+    assert "Gradient / Градиент" in text
+    assert "Trails / Следы" not in text
+    assert "Line / Линия" not in text
+
+
+def test_style_switch_restores_per_style_visual_settings() -> None:
+    settings = RuntimeSettings()
+    settings.smooth = 0.5
+    settings.trail = 8
+    settings.trail_decay = 0.7
+    settings.style_colors["wave"] = "yellow"
+    settings.style_gradients["wave"] = "horizontal"
+    settings.switch_style("dots")
+    panel = SettingsPanel()
+    select_field(panel, settings, "trail")
+    panel.handle("right", settings)
+    assert settings.trail == 17
+    settings.style_colors["dots"] = "lime"
+    settings.style_gradients["dots"] = "vertical"
+
+    settings.switch_style("wave")
+    assert settings.smooth == 0.5
+    assert settings.trail == 8
+    assert settings.trail_decay == 0.7
+    assert settings.color_label == "yellow"
+    assert settings.gradient == "horizontal"
+
+    settings.switch_style("dots")
+    assert settings.trail == 17
+    assert settings.color_label == "lime"
+    assert settings.gradient == "vertical"
+
+
+def test_panel_style_switch_keeps_style_row_selected() -> None:
+    settings = RuntimeSettings()
+    settings.trail = 8
+    settings.store_style_fields()
+    panel = SettingsPanel()
+    select_field(panel, settings, "style")
+    panel.handle("right", settings)
+    assert settings.style == "bars"
+    assert panel.selected == panel.visible_fields(settings).index("style")
+    assert "trail" not in panel.visible_fields(settings)
+    panel.handle("left", settings)
+    assert settings.style == "wave"
+    assert settings.trail == 8
+
+
+def test_apply_saved_settings_loads_profile_of_selected_style() -> None:
+    saved = RuntimeSettings()
+    saved.sensitivity = 4.0
+    saved.store_style_fields()
+    saved.switch_style("dots")
+    saved.sensitivity = 7.0
+    saved.trail = 3
+    saved.store_style_fields()
+    saved.switch_style("wave")
+    args = SimpleNamespace(
+        sensitivity=0.0,
+        smooth=0.0,
+        trail=16,
+        trail_decay=0.5,
+        gradient="none",
+        color="auto",
+        ascii=False,
+        line="full",
+        style="dots",
+        fps=144,
+    )
+    apply_saved_settings(args, saved, {"--style"})
+    assert args.style == "dots"
+    assert args.sensitivity == 7.0
+    assert args.trail == 3
+    settings = RuntimeSettings.from_args(args)
+    assert settings.style == "dots"
+    assert settings.sensitivity == 7.0
+    assert settings.trail == 3
+
+
+def test_invalid_saved_style_profiles_are_clamped(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text(
+        json.dumps(
+            {
+                "style": "dots",
+                "style_settings": {
+                    "dots": {
+                        "sensitivity": 99,
+                        "smooth": -5,
+                        "trail": 999,
+                        "trail_decay": 4,
+                        "charset": "weird",
+                        "line": "weird",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = load_settings(path)
+    assert loaded.sensitivity == 20.0
+    assert loaded.smooth == 0.0
+    assert loaded.trail == 31
+    assert loaded.trail_decay == 1.0
+    assert loaded.charset == "blocks"
+    assert loaded.line_style == "full"
+
+
+def test_per_style_settings_roundtrip(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    settings = RuntimeSettings()
+    settings.sensitivity = 4.0
+    settings.trail = 6
+    settings.switch_style("dots")
+    settings.trail = 20
+    settings.charset = "ascii"
+    settings.store_style_fields()
+    assert save_settings(settings, path)
+    loaded = load_settings(path)
+    assert loaded.style == "dots"
+    assert loaded.trail == 20
+    assert loaded.charset == "ascii"
+    loaded.switch_style("wave")
+    assert loaded.sensitivity == 4.0
+    assert loaded.trail == 6
+    assert loaded.charset == "blocks"
 
 
 def test_settings_panel_restores_visualizer_color() -> None:
