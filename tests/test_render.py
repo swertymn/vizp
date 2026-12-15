@@ -179,6 +179,33 @@ def test_next_visual_style_cycles() -> None:
     assert next_visual_style("unknown") == "wave"
 
 
+def test_spectral_styles_use_provided_spectrum() -> None:
+    rows = [zeros() for _ in range(HISTORY_ROWS)]
+    silent = [(0.0,) * 32 for _ in range(HISTORY_ROWS)]
+    loud = [
+        tuple((0.8 if band % 4 == (age % 4) else 0.1) for band in range(32))
+        for age in range(HISTORY_ROWS)
+    ]
+    for style in ("bars", "radial", "dots", "waterfall"):
+        quiet_frame = render_frame(rows, 80, 24, charset="ascii", style=style, spectrum=silent)
+        loud_frame = render_frame(rows, 80, 24, charset="ascii", style=style, spectrum=loud)
+        assert set(quiet_frame.data) <= set(RAMP)
+        assert set(loud_frame.data) <= set(RAMP)
+        assert quiet_frame.data != loud_frame.data
+
+
+def test_spectral_styles_ignore_waveform_and_use_spectrum() -> None:
+    zero_rows = [zeros() for _ in range(HISTORY_ROWS)]
+    wave_rows = [signal(0.7) for _ in range(HISTORY_ROWS)]
+    spectrum = [
+        tuple(0.5 if band < 16 else 0.05 for band in range(32)) for _ in range(HISTORY_ROWS)
+    ]
+    for style in ("bars", "radial", "dots", "waterfall"):
+        from_zero = render_frame(zero_rows, 60, 20, charset="ascii", style=style, spectrum=spectrum)
+        from_wave = render_frame(wave_rows, 60, 20, charset="ascii", style=style, spectrum=spectrum)
+        assert from_zero.data == from_wave.data
+
+
 def test_unknown_visual_style_is_rejected() -> None:
     with pytest.raises(ValueError):
         render_frame(history_with(0, signal()), 40, 12, style="spectrum")

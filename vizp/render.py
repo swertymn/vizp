@@ -16,7 +16,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .dsp import HISTORY_ROWS, POINTS, sensitivity_gain
+from .dsp import HISTORY_ROWS, POINTS, SPECTRUM_BANDS, sensitivity_gain
 
 AXIS_RATIO = 0.545
 AMPLITUDE_RATIO = 100.0 / 272.0
@@ -79,6 +79,7 @@ DEFAULT_TRAIL = 16
 MAX_TRAIL = HISTORY_ROWS - 1
 
 _ZERO_ROW = (0.0,) * POINTS
+_WATERFALL_CURVE = tuple(round(255.0 * (value / 255.0) ** 0.85) for value in range(256))
 
 
 def parse_color(value: str) -> tuple[int, int, int] | None:
@@ -236,52 +237,135 @@ def _draw_line(
             y0 += sy
 
 
-def _trail_level(age: int, trail_exponent: float) -> float:
-    if age == 0:
-        return 1.0
-    k = (HISTORY_ROWS - age) / HISTORY_ROWS
-    return TRAIL_BRIGHTNESS * (k**trail_exponent)
+def _normalize_spectrum(
+    spectrum: Sequence[Sequence[float]] | None,
+    rows: Sequence[Sequence[float]],
+) -> list[tuple[float, ...]]:
+    """Приводит историю спектра к 32 полосам 0..1; без неё строит заглушку."""
+    if spectrum:
+        source = list(spectrum)[:HISTORY_ROWS]
+        result: list[tuple[float, ...]] = []
+        for row in source:
+            values = [0.0] * SPECTRUM_BANDS
+            try:
+                length = len(row)
+            except TypeError:
+                length = 0
+            for index in range(min(length, SPECTRUM_BANDS)):
+                try:
+                    value = float(row[index])
+                except (TypeError, ValueError, IndexError, KeyError):
+                    continue
+                if math.isfinite(value):
+                    values[index] = max(0.0, min(1.0, value))
+            result.append(tuple(values))
+        result.extend([(0.0,) * SPECTRUM_BANDS] * (HISTORY_ROWS - len(result)))
+        return result
+
+    result = []
+    for row in rows:
+        values = []
+        for band in range(SPECTRUM_BANDS):
+            start = band * POINTS // SPECTRUM_BANDS
+            end = max(start + 1, (band + 1) * POINTS // SPECTRUM_BANDS)
+            peak = max(abs(row[index]) for index in range(start, end))
+            values.append(min(1.0, peak))
+        result.append(tuple(values))
+    return result
+
+
+def _resample_bands(values: Sequence[float], count: int) -> list[float]:
+    if count <= 0:
+        return []
+    source = list(values)
+    if not source:
+        return [0.0] * count
+    if count == 1:
+        return [sum(source) / len(source)]
+    if count >= len(source):
+        last = len(source) - 1
+        result: list[float] = []
+        for index in range(count):
+            position = index * last / (count - 1)
+            low = int(position)
+            high = min(low + 1, last)
+            fraction = position - low
+            result.append(source[low] * (1.0 - fraction) + source[high] * fraction)
+        return result
+    result = []
+    length = len(source)
+    for index in range(count):
+        start = index * length // count
+        end = max(start + 1, (index + 1) * length // count)
+        chunk = source[start:end]
+        result.append(sum(chunk) / len(chunk))
+    return result
+
+
+def _spectrum_envelope(
+    spectrum_rows: Sequence[Sequence[float]],
+    band_count: int,
+    gain: float,
+    trail_count: int,
+    trail_decay: float,
+) -> tuple[list[float], list[float], list[list[float]]]:
+    """Сглаживает полосы по времени и считает затухающие пики."""
+    resampled = [_resample_bands(row, band_count) for row in spectrum_rows]
+    smooth_ages = min(5, max(1, trail_count + 1))
+    weights = [0.55**age for age in range(smooth_ages)]
+    weight_sum = sum(weights)
+    peak_ages = min(HISTORY_ROWS, max(1, trail_count + 1))
+    decay_speed = 0.5 + max(0.0, min(1.0, trail_decay))
+    levels: list[float] = []
+    peaks: list[float] = []
+    for band in range(band_count):
+        level = sum(resampled[age][band] * weights[age] for age in range(smooth_ages))
+        level = max(0.0, min(1.0, level / weight_sum * gain))
+        peak = 0.0
+        for age in range(peak_ages):
+            factor = 1.0 - (age * decay_speed) / peak_ages
+            if factor <= 0.0:
+                break
+            value = resampled[age][band] * factor
+            if value > peak:
+                peak = value
+        peak = max(level, max(0.0, min(1.0, peak * gain)))
+        levels.append(level)
+        peaks.append(peak)
+    return levels, peaks, resampled
 
 
 def _render_bars(
-    rows: Sequence[Sequence[float]],
+    spectrum_rows: Sequence[Sequence[float]],
     width: int,
     height: int,
     gain: float,
     trail_count: int,
+    trail_decay: float,
     decode_table: str,
 ) -> AsciiFrame:
-    """Столбцы амплитуды с пиковыми крышками из истории."""
+    """Спектральные столбцы с плавным спадом и пиковыми крышками."""
     field = bytearray(width * height)
-    bar_count = min(POINTS, max(1, (width + 1) // 4))
+    bar_count = min(SPECTRUM_BANDS, max(1, (width + 1) // 3))
+    levels, peaks, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
     usable = max(0, height - 1)
     for bar in range(bar_count):
-        sample_start = bar * POINTS // bar_count
-        sample_end = max(sample_start + 1, (bar + 1) * POINTS // bar_count)
-        value = 0.0
-        peak = 0.0
-        for index in range(sample_start, sample_end):
-            value = max(value, abs(rows[0][index]))
-        for age in range(trail_count + 1):
-            row = rows[age]
-            for index in range(sample_start, sample_end):
-                peak = max(peak, abs(row[index]))
-
         x0 = bar * width // bar_count
         x1 = (bar + 1) * width // bar_count - 1
         if x1 > x0 and bar + 1 < bar_count:
             x1 -= 1
-        level = min(1.0, value * gain)
+        level = levels[bar]
         bar_height = round(level * usable)
+        if level > 0.03 and usable > 0:
+            bar_height = max(1, bar_height)
         for y in range(height - bar_height, height):
             for x in range(x0, x1 + 1):
                 _put_pixel(field, width, height, x, y, 255)
-
-        peak_level = min(1.0, peak * gain)
-        if peak_level > 0.01 and usable > 0:
-            cap_y = height - 1 - round(peak_level * usable)
+        peak = peaks[bar]
+        if peak > 0.03 and usable > 0:
+            cap_y = height - 1 - round(peak * usable)
             for x in range(x0, x1 + 1):
-                _put_pixel(field, width, height, x, cap_y, 170)
+                _put_pixel(field, width, height, x, cap_y, 160)
 
     if height > 0:
         for x in range(width):
@@ -293,135 +377,165 @@ def _render_bars(
 
 
 def _render_radial(
-    rows: Sequence[Sequence[float]],
+    spectrum_rows: Sequence[Sequence[float]],
     width: int,
     height: int,
     gain: float,
     trail_count: int,
-    trail_exponent: float,
+    trail_decay: float,
     decode_table: str,
 ) -> AsciiFrame:
-    """Замкнутая полярная осциллограмма с историей."""
+    """Симметричный радиальный спектр: 32 луча вокруг круга."""
+    band_count = 16
+    levels, peaks, _ = _spectrum_envelope(spectrum_rows, band_count, gain, trail_count, trail_decay)
     field = bytearray(width * height)
     center_x = (width - 1) / 2.0
     center_y = (height - 1) / 2.0
-    radius_y = max(1.0, min((height - 1) * 0.40, (width - 1) * 0.18))
-    base_radius = radius_y * 0.56
-    amplitude = radius_y * 0.36
+    radius_y = max(1.0, min((height - 1) * 0.42, (width - 1) * 0.21))
+    inner = radius_y * 0.24
+    outer = radius_y * 0.98
     tau = 2.0 * math.pi
 
-    for age in range(trail_count, -1, -1):
-        row = rows[age]
-        if age > 0 and not any(row):
-            continue
-        attenuation = _trail_level(age, trail_exponent)
-        if attenuation < 0.02:
-            continue
-        core = int(255.0 * attenuation)
-        if core <= 0:
-            continue
-        points: list[tuple[int, int]] = []
-        for index in range(POINTS):
-            angle = tau * index / POINTS
-            radius = base_radius + row[index] * gain * amplitude
-            radius = max(radius_y * 0.08, min(radius_y * 0.98, radius))
-            x = round(center_x + math.cos(angle) * radius * 2.0)
-            y = round(center_y + math.sin(angle) * radius)
-            points.append((x, y))
-        for index in range(POINTS):
-            x0, y0 = points[index]
-            x1, y1 = points[(index + 1) % POINTS]
-            _draw_line(field, width, height, x0, y0, x1, y1, core)
+    ring_points: list[tuple[int, int]] = []
+    for index in range(64):
+        angle = tau * index / 64.0
+        ring_points.append(
+            (
+                round(center_x + math.cos(angle) * inner * 2.0),
+                round(center_y + math.sin(angle) * inner),
+            )
+        )
+    for index in range(64):
+        x0, y0 = ring_points[index]
+        x1, y1 = ring_points[(index + 1) % 64]
+        _draw_line(field, width, height, x0, y0, x1, y1, 32)
+
+    spokes = band_count * 2
+    for index in range(spokes):
+        angle = -math.pi / 2.0 + (index + 0.5) * tau / spokes
+        band = index if index < band_count else spokes - 1 - index
+        cosine = math.cos(angle)
+        sine = math.sin(angle)
+        start_x = round(center_x + cosine * inner * 2.0)
+        start_y = round(center_y + sine * inner)
+        end_radius = inner + levels[band] * (outer - inner)
+        end_x = round(center_x + cosine * end_radius * 2.0)
+        end_y = round(center_y + sine * end_radius)
+        if levels[band] > 0.01:
+            _draw_line(field, width, height, start_x, start_y, end_x, end_y, 255)
+        if peaks[band] > levels[band] + 0.03:
+            peak_radius = inner + peaks[band] * (outer - inner)
+            _put_pixel(
+                field,
+                width,
+                height,
+                round(center_x + cosine * peak_radius * 2.0),
+                round(center_y + sine * peak_radius),
+                160,
+            )
 
     data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
     return AsciiFrame(width, height, data)
 
 
 def _render_dots(
-    rows: Sequence[Sequence[float]],
+    spectrum_rows: Sequence[Sequence[float]],
     width: int,
     height: int,
     gain: float,
     trail_count: int,
-    trail_exponent: float,
+    trail_decay: float,
     charset: str,
 ) -> AsciiFrame:
-    """Симметричное поле точек: текущий сигнал и его следы."""
+    """Точечная матрица спектра с искрами истории."""
+    col_count = min(SPECTRUM_BANDS, max(1, (width + 2) // 4))
+    levels, peaks, resampled = _spectrum_envelope(
+        spectrum_rows, col_count, gain, trail_count, trail_decay
+    )
     grid = [" "] * (width * height)
-    axis = (height - 1) * AXIS_RATIO
-    scale = height * AMPLITUDE_RATIO * 0.9 * gain
-    current = "*" if charset == "ascii" else "●"
-    trail = "." if charset == "ascii" else "·"
-    shown = min(trail_count, 5)
+    ascii_mode = charset == "ascii"
+    current = "*" if ascii_mode else "●"
+    peak_glyph = "+" if ascii_mode else "•"
+    trail = "." if ascii_mode else "·"
+    baseline = height - 1
+    usable = max(1, height - 1)
 
-    for age in range(shown, -1, -1):
-        row = rows[age]
-        if age > 0 and not any(row):
-            continue
-        attenuation = _trail_level(age, trail_exponent)
-        if attenuation < 0.05:
-            continue
-        glyph = current if age == 0 else trail
-        step = 2 if age == 0 else 4
-        threshold = 0.012 if age == 0 else 0.04
-        for index in range(0, POINTS, step):
-            value = row[index]
-            if abs(value) < threshold:
+    for col in range(col_count):
+        x = (width - 1) // 2 if col_count == 1 else round(col * (width - 1) / (col_count - 1))
+        top_y = baseline - round(levels[col] * usable)
+        if levels[col] > 0.02:
+            for y in range(baseline, top_y, -2):
+                if 0 <= y < height:
+                    grid[y * width + x] = trail
+            if 0 <= top_y < height:
+                grid[top_y * width + x] = current
+        if peaks[col] > levels[col] + 0.05:
+            peak_y = baseline - round(peaks[col] * usable)
+            if 0 <= peak_y < height:
+                grid[peak_y * width + x] = peak_glyph
+        for age in range(1, min(trail_count, 4) + 1):
+            value = min(1.0, resampled[age][col] * gain)
+            if value <= levels[col] + 0.06:
                 continue
-            x = round(index / (POINTS - 1) * (width - 1))
-            y = round(axis - value * scale)
-            if not 0 <= y < height:
-                continue
-            left = y * width + x
-            right = y * width + (width - 1 - x)
-            grid[left] = glyph
-            grid[right] = glyph
+            y = baseline - round(value * usable)
+            if 0 <= y < height and grid[y * width + x] == " ":
+                grid[y * width + x] = trail
 
-    if not any(any(rows[age]) for age in range(shown + 1)):
-        axis_y = round(axis)
-        if 0 <= axis_y < height:
-            for x in range(0, width, 2):
-                grid[axis_y * width + x] = trail
-
+    if height > 0:
+        for x in range(0, width, 2):
+            index = baseline * width + x
+            if grid[index] == " ":
+                grid[index] = trail
     return AsciiFrame(width, height, "".join(grid))
 
 
 def _render_waterfall(
-    rows: Sequence[Sequence[float]],
+    spectrum_rows: Sequence[Sequence[float]],
     width: int,
     height: int,
     gain: float,
     trail_count: int,
-    trail_exponent: float,
+    trail_decay: float,
     decode_table: str,
 ) -> AsciiFrame:
-    """Перспективный водопад из слоёв истории."""
+    """Скользящая спектрограмма: время по вертикали, частота по ширине."""
     field = bytearray(width * height)
-    shown = min(trail_count, max(1, height // 5))
-    center_x = (width - 1) / 2.0
-    depth_scale = max(1, shown + 1)
+    age_limit = min(HISTORY_ROWS, max(1, trail_count + 1))
+    max_age = age_limit - 1
+    if width <= 1:
+        x_taps = [(0, 0, 0.0)]
+    else:
+        x_taps = []
+        for x in range(width):
+            position = x * (SPECTRUM_BANDS - 1) / (width - 1)
+            low = int(position)
+            high = min(low + 1, SPECTRUM_BANDS - 1)
+            x_taps.append((low, high, position - low))
+    fade_strength = 0.55 + 0.3 * max(0.0, min(1.0, trail_decay))
 
-    for age in range(shown, -1, -1):
-        row = rows[age]
-        depth = age / depth_scale
-        base_y = (height - 1) - depth * (height - 1) * 0.70
-        squeeze = 1.0 - 0.28 * depth
-        amplitude = height * AMPLITUDE_RATIO * 0.48 * gain * squeeze
-        attenuation = _trail_level(age, trail_exponent)
-        if attenuation < 0.02:
-            continue
-        core = int(255.0 * attenuation)
-        if core <= 0:
-            continue
-        previous: tuple[int, int] | None = None
-        for index in range(POINTS):
-            sample_x = index / (POINTS - 1) * (width - 1)
-            x = round(center_x + (sample_x - center_x) * squeeze)
-            y = round(base_y - row[index] * amplitude)
-            point = (x, y)
-            if previous is not None:
-                _draw_line(field, width, height, previous[0], previous[1], x, y, core)
-            previous = point
+    for y in range(height):
+        age_position = (height - 1 - y) / (height - 1) * max_age if height > 1 else 0.0
+        age0 = int(age_position)
+        age1 = min(age0 + 1, max_age)
+        age_fraction = age_position - age0
+        row0 = spectrum_rows[age0]
+        row1 = spectrum_rows[age1]
+        if age_fraction <= 0.0:
+            blended = row0
+        else:
+            blended = [
+                row0[band] * (1.0 - age_fraction) + row1[band] * age_fraction
+                for band in range(SPECTRUM_BANDS)
+            ]
+        age_norm = age_position / max_age if max_age else 0.0
+        fade = max(0.35, 1.0 - age_norm * fade_strength)
+        factor = gain * fade
+        scaled = [min(1.0, max(0.0, value * factor)) for value in blended]
+        offset = y * width
+        for x, (low, high, fraction) in enumerate(x_taps):
+            value = scaled[low] * (1.0 - fraction) + scaled[high] * fraction
+            if value > 0.015:
+                field[offset + x] = _WATERFALL_CURVE[int(value * 255.0)]
 
     data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
     return AsciiFrame(width, height, data)
@@ -437,10 +551,13 @@ def render_frame(
     trail_decay: float = TRAIL_DECAY_DEFAULT,
     line_style: str = "full",
     style: str = "wave",
+    spectrum: Sequence[Sequence[float]] | None = None,
 ) -> AsciiFrame:
     """Преобразует историю (возраст 0 — новая строка) в кадр.
 
     ``style`` выбирает визуализацию: wave, bars, radial, dots, waterfall.
+    Для спектральных стилей ``spectrum`` — история 32 полос (возраст 0 —
+    новая); без неё строится приблизительная заглушка из строк.
     ``line_style="thin"`` действует на классическую волну и рисует текущую
     линию полублоками ``▀``/``▄``. Для ASCII-набора стиль игнорируется,
     чтобы кадр оставался строго ASCII.
@@ -488,15 +605,20 @@ def render_frame(
 
     gain = sensitivity_gain(sensitivity_db)
     trail_exponent = TRAIL_DECAY_CURVE * decay
-    if style == "bars":
-        return _render_bars(rows, width, height, gain, trail_count, decode_table)
-    if style == "radial":
-        return _render_radial(rows, width, height, gain, trail_count, trail_exponent, decode_table)
-    if style == "dots":
-        return _render_dots(rows, width, height, gain, trail_count, trail_exponent, charset)
-    if style == "waterfall":
+    if style != "wave":
+        spectrum_rows = _normalize_spectrum(spectrum, rows)
+        if style == "bars":
+            return _render_bars(
+                spectrum_rows, width, height, gain, trail_count, decay, decode_table
+            )
+        if style == "radial":
+            return _render_radial(
+                spectrum_rows, width, height, gain, trail_count, decay, decode_table
+            )
+        if style == "dots":
+            return _render_dots(spectrum_rows, width, height, gain, trail_count, decay, charset)
         return _render_waterfall(
-            rows, width, height, gain, trail_count, trail_exponent, decode_table
+            spectrum_rows, width, height, gain, trail_count, decay, decode_table
         )
 
     taps = _x_taps(width)

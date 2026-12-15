@@ -183,7 +183,7 @@ vizp --benchmark --seconds 60
 проверяет пик, выбирает 50 равноотстоящих точек и применяет Ханна один раз.
 
 `HistoryBuffer.push(row)` записывает строку в кольцо; возраст 0 — самая новая
-строка. Снимок неизменяемый: `HistorySnapshot(rows, version)`.
+строка. Снимок неизменяемый: `HistorySnapshot(rows, version, spectrum)`.
 
 `RowSmoother(smooth=0, max_tau=0.08)` — экспоненциальный фильтр строки.
 `apply(row, dt)` обновляет состояние по реальному времени; при `smooth=0`
@@ -205,6 +205,9 @@ vizp --benchmark --seconds 60
 | `BLOCK_RAMP` | `" ░▒▓█"` | Блоки плотности |
 | `ASCII_RAMP` | `" .:-=+*#%@"` | ASCII-плотность |
 | `DEFAULT_CHARSET` | `"blocks"` | Режим символов по умолчанию |
+| `SPECTRUM_BANDS` | `32` | Лог-полос спектра |
+| `SPECTRUM_FFT_SIZE` | `1024` | Размер FFT для спектра |
+| `SPECTRUM_FLOOR_DB` | `-60` | Нижний порог шкалы спектра |
 | `LINE_STYLES` | `full, thin` | Стили текущей линии |
 | `VISUAL_STYLES` | `wave, bars, radial, dots, waterfall` | Стили визуализации |
 | `GRADIENTS` | `none, vertical, horizontal, horizontal-mirror` | Режимы градиента |
@@ -259,7 +262,7 @@ vizp --benchmark --seconds 60
 | `HistoryBuffer.reset()` | Обнулить историю и сбросить голову |
 | `HistoryBuffer.snapshot() -> HistorySnapshot` | Неизменяемый снимок в порядке возраста |
 | `HistoryBuffer.version` | Счётчик изменений |
-| `HistorySnapshot(rows, version)` | `rows[0]` — новая строка, `rows[31]` — старая |
+| `HistorySnapshot(rows, version, spectrum)` | `rows[0]` — новая строка, `rows[31]` — старая; `spectrum` — история спектра |
 
 ### `vizp.audio`
 
@@ -304,11 +307,13 @@ vizp --benchmark --seconds 60
 | Функция/класс | Описание |
 |---|---|
 | `parse_color(value) -> tuple[int,int,int] \| None` | Разбор `--color`; `None` — auto |
-| `render_frame(history, width, height, sensitivity_db=0, charset="blocks", trail=16, trail_decay=0.5, line_style="full", style="wave")` | История → `AsciiFrame` |
+| `render_frame(history, width, height, sensitivity_db=0, charset="blocks", trail=16, trail_decay=0.5, line_style="full", style="wave", spectrum=None)` | История → `AsciiFrame` |
 | `AsciiFrame(width, height, data)` | Кадр; `.row(y)` — строка символов |
 | `hue_to_rgb(hue, lightness=0.45)` | HSL-оттенок → RGB |
 | `hue_at(elapsed, start=190)` | Оттенок с учётом времени |
 | `next_visual_style(style)` | Следующий стиль по кругу для F2 |
+| `SpectrumAnalyzer(sample_rate=48000)` | FFT 1024 → 32 лог-полосы 0..1 |
+| `SpectrumAnalyzer.analyze(samples)` | Спектр последних 1024 отсчётов |
 | `amplitude_cells(height, sensitivity_db=0)` | Амплитуда в строках |
 | `axis_row(height)` | Позиция оси |
 | `AnsiScreen(output, color=True, fixed_rgb=None, gradient="none")` | Дифференциальный ANSI-вывод, цвет/градиент |
@@ -416,7 +421,7 @@ vizp --benchmark --seconds 60
 
 ## 11. Проверки
 
-- `pytest`: 191 headless-тест.
+- `pytest`: 196 headless-тестов.
 - `ruff check` и `ruff format --check` без ошибок.
 - `python -m compileall` без ошибок.
 - Все восемь примеров команд из задания запущены в PTY с поддельным

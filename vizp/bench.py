@@ -8,7 +8,7 @@ import os
 import statistics
 import time
 
-from .dsp import HANN, HISTORY_ROWS, POINTS, HistoryBuffer, RowSmoother
+from .dsp import HANN, HISTORY_ROWS, POINTS, SPECTRUM_BANDS, HistoryBuffer, RowSmoother
 from .render import (
     DEFAULT_TRAIL,
     TRAIL_DECAY_DEFAULT,
@@ -48,6 +48,17 @@ def _synthetic_row(t: float) -> list[float]:
     return row
 
 
+def _synthetic_spectrum(t: float) -> list[float]:
+    values: list[float] = []
+    for band in range(SPECTRUM_BANDS):
+        x = band / (SPECTRUM_BANDS - 1)
+        value = 0.55 * (0.5 + 0.5 * math.sin(2.0 * math.pi * (1.5 * x + t * 0.33))) + 0.25 * (
+            0.5 + 0.5 * math.sin(2.0 * math.pi * (5.0 * x - t * 0.7))
+        )
+        values.append(max(0.0, min(1.0, value)))
+    return values
+
+
 def _percentile(values: list[float], fraction: float) -> float:
     if not values:
         return 0.0
@@ -81,6 +92,7 @@ def _free_running(
     style: str = "wave",
 ) -> dict[str, float]:
     history = HistoryBuffer(HISTORY_ROWS)
+    spectrum_history = HistoryBuffer(HISTORY_ROWS, SPECTRUM_BANDS)
     smoother = RowSmoother(smooth)
     sink = NullSink()
     screen = AnsiScreen(sink, color=color, fixed_rgb=fixed_rgb, gradient=gradient)
@@ -90,6 +102,7 @@ def _free_running(
     for _ in range(CAPACITY_FRAMES):
         row = smoother.apply(_synthetic_row(t), 1.0 / fps)
         history.push(row)
+        spectrum_history.push(_synthetic_spectrum(t))
         started = time.perf_counter()
         frame = render_frame(
             history.snapshot().rows,
@@ -101,6 +114,7 @@ def _free_running(
             trail_decay=trail_decay,
             line_style=line_style,
             style=style,
+            spectrum=spectrum_history.snapshot().rows,
         )
         screen.draw(frame, hue_at(t))
         durations.append(time.perf_counter() - started)
@@ -136,6 +150,7 @@ def _paced(
     period = 1.0 / fps
     frames = max(2, int(seconds * fps))
     history = HistoryBuffer(HISTORY_ROWS)
+    spectrum_history = HistoryBuffer(HISTORY_ROWS, SPECTRUM_BANDS)
     smoother = RowSmoother(smooth)
     sink = NullSink()
     screen = AnsiScreen(sink, color=color, fixed_rgb=fixed_rgb, gradient=gradient)
@@ -154,6 +169,7 @@ def _paced(
         tick_times.append(actual)
         row = smoother.apply(_synthetic_row(t), period)
         history.push(row)
+        spectrum_history.push(_synthetic_spectrum(t))
         before = time.perf_counter()
         frame = render_frame(
             history.snapshot().rows,
@@ -165,6 +181,7 @@ def _paced(
             trail_decay=trail_decay,
             line_style=line_style,
             style=style,
+            spectrum=spectrum_history.snapshot().rows,
         )
         screen.draw(frame, hue_at(t))
         render_times.append(time.perf_counter() - before)

@@ -169,6 +169,7 @@ def _render_loop(
                     trail_decay=settings.trail_decay,
                     line_style=settings.line_style,
                     style=settings.style,
+                    spectrum=snapshot.spectrum,
                 )
                 last_version = snapshot.version
                 last_size = (width, height)

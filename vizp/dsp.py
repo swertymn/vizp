@@ -16,9 +16,17 @@ POINTS = 50
 WINDOW_SECONDS = 0.00625
 SILENCE_PEAK = 0.003
 MAX_SMOOTH_TAU = 0.08
+SPECTRUM_BANDS = 32
+SPECTRUM_FFT_SIZE = 1024
+SPECTRUM_MIN_HZ = 50.0
+SPECTRUM_MAX_HZ = 16000.0
+SPECTRUM_FLOOR_DB = -60.0
 
 # Окно Ханна с знаменателем 50, как в оригинале. Считается один раз.
 HANN = tuple(0.5 - 0.5 * math.cos(2.0 * math.pi * i / POINTS) for i in range(POINTS))
+_FFT_CACHE: dict[
+    int, tuple[tuple[int, ...], tuple[tuple[complex, ...], ...], tuple[float, ...]]
+] = {}
 
 
 def sensitivity_gain(db: float) -> float:
@@ -139,12 +147,137 @@ class FrameBuilder:
         return [values[int(i * step)] * HANN[i] for i in range(POINTS)]
 
 
+def _fft_tables(
+    size: int,
+) -> tuple[tuple[int, ...], tuple[tuple[complex, ...], ...], tuple[float, ...]]:
+    cached = _FFT_CACHE.get(size)
+    if cached is not None:
+        return cached
+    if size < 2 or size & (size - 1):
+        raise ValueError("FFT size must be a power of two")
+    levels = size.bit_length() - 1
+    reversal = [0] * size
+    for index in range(size):
+        rev = 0
+        value = index
+        for _ in range(levels):
+            rev = (rev << 1) | (value & 1)
+            value >>= 1
+        reversal[index] = rev
+    twiddles: list[tuple[complex, ...]] = []
+    length = 2
+    while length <= size:
+        angle = -2.0 * math.pi / length
+        step = complex(math.cos(angle), math.sin(angle))
+        half = length // 2
+        stage = [1.0 + 0.0j] * half
+        for i in range(1, half):
+            stage[i] = stage[i - 1] * step
+        twiddles.append(tuple(stage))
+        length <<= 1
+    hann = tuple(0.5 - 0.5 * math.cos(2.0 * math.pi * i / size) for i in range(size))
+    result = (tuple(reversal), tuple(twiddles), hann)
+    _FFT_CACHE[size] = result
+    return result
+
+
+def _fft(
+    values: list[float], reversal: tuple[int, ...], twiddles: tuple[tuple[complex, ...], ...]
+) -> list[complex]:
+    size = len(values)
+    spectrum = [0j] * size
+    for index, value in enumerate(values):
+        spectrum[reversal[index]] = complex(value, 0.0)
+    length = 2
+    for stage in twiddles:
+        half = length // 2
+        for start in range(0, size, length):
+            for offset in range(half):
+                left = spectrum[start + offset]
+                right = spectrum[start + offset + half] * stage[offset]
+                spectrum[start + offset] = left + right
+                spectrum[start + offset + half] = left - right
+        length <<= 1
+    return spectrum
+
+
+class SpectrumAnalyzer:
+    """Преобразует последние сэмплы в 32 лог-полосы 0..1 по громкости в дБ."""
+
+    def __init__(
+        self,
+        sample_rate: int = 48000,
+        fft_size: int = SPECTRUM_FFT_SIZE,
+        bands: int = SPECTRUM_BANDS,
+        floor_db: float = SPECTRUM_FLOOR_DB,
+    ) -> None:
+        if sample_rate <= 0 or bands < 1 or not math.isfinite(floor_db) or floor_db >= 0.0:
+            raise ValueError("некорректные параметры спектроанализатора")
+        self.sample_rate = int(sample_rate)
+        self.fft_size = int(fft_size)
+        self.bands = int(bands)
+        self.floor_db = float(floor_db)
+        self._reversal, self._twiddles, self._hann = _fft_tables(self.fft_size)
+        self._window_sum = sum(self._hann)
+        nyquist_bin = self.fft_size // 2
+        ratio = SPECTRUM_MAX_HZ / SPECTRUM_MIN_HZ
+        ranges: list[tuple[int, int]] = []
+        for band in range(self.bands):
+            low_hz = SPECTRUM_MIN_HZ * ratio ** (band / self.bands)
+            high_hz = SPECTRUM_MIN_HZ * ratio ** ((band + 1) / self.bands)
+            low_bin = max(1, int(low_hz * self.fft_size / self.sample_rate))
+            high_bin = max(
+                low_bin + 1,
+                math.ceil(high_hz * self.fft_size / self.sample_rate),
+            )
+            high_bin = min(nyquist_bin, max(low_bin + 1, high_bin))
+            if low_bin >= high_bin:
+                low_bin = max(1, nyquist_bin - 1)
+                high_bin = nyquist_bin
+            ranges.append((low_bin, high_bin))
+        self._ranges = tuple(ranges)
+
+    def analyze(self, samples: Sequence[float]) -> list[float]:
+        """Возвращает bands значений 0..1 (тишина — 0, 0 дБ — 1)."""
+        size = self.fft_size
+        source = list(samples or ())
+        offset = max(0, size - len(source))
+        take = min(len(source), size)
+        windowed = [0.0] * size
+        start = len(source) - take
+        for index in range(take):
+            try:
+                value = float(source[start + index])
+            except (TypeError, ValueError):
+                value = 0.0
+            if math.isfinite(value):
+                windowed[offset + index] = value * self._hann[offset + index]
+        spectrum = _fft(windowed, self._reversal, self._twiddles)
+        scale = 2.0 / self._window_sum if self._window_sum else 0.0
+        floor = self.floor_db
+        result: list[float] = []
+        for low_bin, high_bin in self._ranges:
+            magnitude = 0.0
+            for bin_index in range(low_bin, high_bin):
+                current = abs(spectrum[bin_index])
+                if current > magnitude:
+                    magnitude = current
+            amplitude = magnitude * scale
+            if amplitude <= 1e-9:
+                result.append(0.0)
+                continue
+            level = (20.0 * math.log10(amplitude) - floor) / (-floor)
+            result.append(max(0.0, min(1.0, level)))
+        return result
+
+
 @dataclass(frozen=True)
 class HistorySnapshot:
     """Неизменяемый снимок истории: возраст 0 — самая новая строка."""
 
     rows: tuple[tuple[float, ...], ...]
     version: int
+    spectrum: tuple[tuple[float, ...], ...] = ()
 
 
 class HistoryBuffer:

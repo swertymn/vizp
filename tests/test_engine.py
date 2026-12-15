@@ -6,7 +6,7 @@ import time
 import pytest
 
 from vizp.audio import SampleRing
-from vizp.dsp import POINTS
+from vizp.dsp import POINTS, SPECTRUM_BANDS
 from vizp.engine import VisualizerEngine
 
 
@@ -113,3 +113,17 @@ def test_engine_thread_reports_processing_error() -> None:
     engine.stop()
     assert engine.error is not None
     assert "boom" in engine.error
+
+
+def test_engine_snapshot_includes_spectrum_history() -> None:
+    ring = SampleRing(rate=48000, seconds=0.2)
+    fill_sine(ring)
+    engine = VisualizerEngine(ring, sample_rate=48000)
+    snapshot = engine.tick(now=ring.last_chunk_at + 0.01)
+    assert len(snapshot.spectrum) == 32
+    assert len(snapshot.spectrum[0]) == SPECTRUM_BANDS
+    assert max(snapshot.spectrum[0]) > 0.3
+    for _ in range(32):
+        engine.tick(now=ring.last_chunk_at + 2.0)
+    paused = engine.snapshot()
+    assert all(value == 0.0 for row in paused.spectrum for value in row)

@@ -10,9 +10,12 @@ from vizp.dsp import (
     HISTORY_ROWS,
     POINTS,
     SILENCE_PEAK,
+    SPECTRUM_BANDS,
+    SPECTRUM_FFT_SIZE,
     FrameBuilder,
     HistoryBuffer,
     RowSmoother,
+    SpectrumAnalyzer,
     sensitivity_gain,
 )
 
@@ -207,3 +210,31 @@ def test_row_smoother_is_time_based() -> None:
 def test_row_smoother_validates_input(value) -> None:
     with pytest.raises(ValueError):
         RowSmoother(value)
+
+
+def test_spectrum_analyzer_silence_is_zero() -> None:
+    analyzer = SpectrumAnalyzer(48000)
+    assert analyzer.analyze([0.0] * SPECTRUM_FFT_SIZE) == [0.0] * SPECTRUM_BANDS
+
+
+def test_spectrum_analyzer_finds_tone_band() -> None:
+    analyzer = SpectrumAnalyzer(48000)
+    low = analyzer.analyze(
+        [math.sin(2.0 * math.pi * 110.0 * i / 48000) * 0.5 for i in range(SPECTRUM_FFT_SIZE)]
+    )
+    mid = analyzer.analyze(
+        [math.sin(2.0 * math.pi * 440.0 * i / 48000) * 0.5 for i in range(SPECTRUM_FFT_SIZE)]
+    )
+    high = analyzer.analyze(
+        [math.sin(2.0 * math.pi * 4000.0 * i / 48000) * 0.5 for i in range(SPECTRUM_FFT_SIZE)]
+    )
+    assert len(low) == len(mid) == len(high) == SPECTRUM_BANDS
+    low_band = max(range(SPECTRUM_BANDS), key=low.__getitem__)
+    mid_band = max(range(SPECTRUM_BANDS), key=mid.__getitem__)
+    high_band = max(range(SPECTRUM_BANDS), key=high.__getitem__)
+    assert low_band < mid_band < high_band
+    assert max(low) > 0.5
+    quiet = analyzer.analyze(
+        [math.sin(2.0 * math.pi * 440.0 * i / 48000) * 0.02 for i in range(SPECTRUM_FFT_SIZE)]
+    )
+    assert max(quiet) < max(mid)

@@ -16,9 +16,10 @@ interface — the whole screen is dedicated to the visualization.
 
 ## Features
 
-- Five styles: `wave` — the classic PSP wave, `bars` — amplitude bars with
-  peaks, `radial` — a polar oscilloscope, `dots` — a symmetric dot field,
-  `waterfall` — a perspective waterfall.
+- Five styles: `wave` — the classic PSP wave, `bars` — spectrum bars with
+  smooth decay and falling peaks, `radial` — a symmetric radial spectrum,
+  `dots` — a dot-matrix spectrum with history sparks, `waterfall` — a
+  scrolling time-frequency spectrogram.
 - A 32-row history: the number of trails and their decay speed are configurable.
 - Sensitivity, smoothing, FPS and line thickness.
 - Automatic hue cycle, fixed color, HEX/RGB or a hue; vertical and horizontal
