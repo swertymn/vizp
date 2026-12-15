@@ -1,8 +1,8 @@
 <p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/English-EN-lightgrey?style=for-the-badge" alt="English"></a>
-  <a href="README.ru.md"><img src="https://img.shields.io/badge/Russian-RU-blue?style=for-the-badge" alt="Russian"></a>
-  <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/swertymn/vizp/releases/latest"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=for-the-badge" alt="Release"></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7_English-EN-lightgrey?style=for-the-badge" alt="English"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/%F0%9F%87%B7%F0%9F%87%BA_%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-RU-blue?style=for-the-badge" alt="Русский"></a>
+  <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/swertymn/vizp/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI"></a>
+  <a href="https://github.com/swertymn/vizp/releases/latest"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=for-the-badge&logo=github&logoColor=white" alt="Release"></a>
 </p>
 
 ![vizp demo](docs/demo.gif)
