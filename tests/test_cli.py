@@ -20,7 +20,7 @@ def test_version(capsys) -> None:
     except SystemExit as error:
         assert error.code == 0
     output = capsys.readouterr()
-    assert "vizp 0.2.0" in output.out
+    assert "vizp 0.3.0" in output.out
 
 
 def test_list_sources_marks_default(monkeypatch, capsys) -> None:

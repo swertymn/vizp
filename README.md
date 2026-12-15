@@ -1,4 +1,6 @@
-[English](README.md) · [Русский](README.ru.md)
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ru.md">Русский</a>
+</p>
 
 <p align="center">
   <a href="https://github.com/swertymn/vizp/releases"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=flat-square&label=release&color=7c5cff" alt="Release"></a>
@@ -50,8 +52,8 @@ Download the latest archive from
 install it:
 
 ```sh
-tar -xzf vizp-0.2.0-linux.tar.gz
-cd vizp-0.2.0
+tar -xzf vizp-0.3.0-linux.tar.gz
+cd vizp-0.3.0
 ./install.sh --install-deps
 vizp
 ```
@@ -78,12 +80,12 @@ dependencies may require `sudo`.
 
 ### Ubuntu/Debian: .deb
 
-Download `vizp_0.2.0_all.deb` from
+Download `vizp_0.3.0_all.deb` from
 [GitHub Releases](https://github.com/swertymn/vizp/releases/latest), or build
 release files with `./scripts/build-release.sh`.
 
 ```sh
-sudo apt install ./vizp_0.2.0_all.deb
+sudo apt install ./vizp_0.3.0_all.deb
 vizp
 ```
 

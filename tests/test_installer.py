@@ -92,11 +92,11 @@ def test_latest_downloads_and_installs_archive(tmp_path) -> None:
         pytest.skip("нет curl или wget")
 
     stage = tmp_path / "stage"
-    source = stage / "vizp-0.2.0"
+    source = stage / "vizp-0.3.0"
     shutil.copytree(ROOT / "vizp", source / "vizp")
     archive = tmp_path / "vizp-src.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
-        tar.add(source, arcname="vizp-0.2.0")
+        tar.add(source, arcname="vizp-0.3.0")
 
     prefix = tmp_path / "prefix"
     env = os.environ.copy()
