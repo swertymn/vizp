@@ -20,7 +20,7 @@ SPECTRUM_BANDS = 32
 SPECTRUM_FFT_SIZE = 1024
 SPECTRUM_MIN_HZ = 50.0
 SPECTRUM_MAX_HZ = 16000.0
-SPECTRUM_FLOOR_DB = -60.0
+SPECTRUM_FLOOR_DB = -42.0
 
 # Окно Ханна с знаменателем 50, как в оригинале. Считается один раз.
 HANN = tuple(0.5 - 0.5 * math.cos(2.0 * math.pi * i / POINTS) for i in range(POINTS))

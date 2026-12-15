@@ -207,7 +207,7 @@ vizp --benchmark --seconds 60
 | `DEFAULT_CHARSET` | `"blocks"` | Режим символов по умолчанию |
 | `SPECTRUM_BANDS` | `32` | Лог-полос спектра |
 | `SPECTRUM_FFT_SIZE` | `1024` | Размер FFT для спектра |
-| `SPECTRUM_FLOOR_DB` | `-60` | Нижний порог шкалы спектра |
+| `SPECTRUM_FLOOR_DB` | `-42` | Нижний порог шкалы спектра |
 | `LINE_STYLES` | `full, thin` | Стили текущей линии |
 | `VISUAL_STYLES` | `wave, bars, radial, dots, waterfall` | Стили визуализации |
 | `GRADIENTS` | `none, vertical, horizontal, horizontal-mirror` | Режимы градиента |

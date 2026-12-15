@@ -79,7 +79,7 @@ DEFAULT_TRAIL = 16
 MAX_TRAIL = HISTORY_ROWS - 1
 
 _ZERO_ROW = (0.0,) * POINTS
-_WATERFALL_CURVE = tuple(round(255.0 * (value / 255.0) ** 0.85) for value in range(256))
+_WATERFALL_CURVE = tuple(round(255.0 * (value / 255.0) ** 1.1) for value in range(256))
 
 
 def parse_color(value: str) -> tuple[int, int, int] | None:
@@ -342,38 +342,56 @@ def _render_bars(
     gain: float,
     trail_count: int,
     trail_decay: float,
-    decode_table: str,
+    charset: str,
 ) -> AsciiFrame:
-    """Спектральные столбцы с плавным спадом и пиковыми крышками."""
-    field = bytearray(width * height)
-    bar_count = min(SPECTRUM_BANDS, max(1, (width + 1) // 3))
+    """Спектральные столбцы: плавный верх, спад и падающие пики."""
+    bar_count = min(24, max(1, width // 3))
     levels, peaks, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
-    usable = max(0, height - 1)
-    for bar in range(bar_count):
-        x0 = bar * width // bar_count
-        x1 = (bar + 1) * width // bar_count - 1
-        if x1 > x0 and bar + 1 < bar_count:
-            x1 -= 1
-        level = levels[bar]
-        bar_height = round(level * usable)
-        if level > 0.03 and usable > 0:
-            bar_height = max(1, bar_height)
-        for y in range(height - bar_height, height):
-            for x in range(x0, x1 + 1):
-                _put_pixel(field, width, height, x, y, 255)
-        peak = peaks[bar]
-        if peak > 0.03 and usable > 0:
-            cap_y = height - 1 - round(peak * usable)
-            for x in range(x0, x1 + 1):
-                _put_pixel(field, width, height, x, cap_y, 160)
+    grid = [" "] * (width * height)
+    usable = max(0, height - 2)
+    ascii_mode = charset == "ascii"
+    cap_glyph = "*" if ascii_mode else "▔"
+    half_glyph = "▄" if not ascii_mode else "-"
 
-    if height > 0:
-        for x in range(width):
-            _put_pixel(
-                field, width, height, x, height - 1, max(field[(height - 1) * width + x], 24)
-            )
-    data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
-    return AsciiFrame(width, height, data)
+    for bar in range(bar_count):
+        start = bar * width // bar_count
+        end = (bar + 1) * width // bar_count
+        slot_width = max(1, end - start)
+        bar_width = max(1, int(slot_width * 0.62))
+        x0 = start + (slot_width - bar_width) // 2
+        x1 = min(width - 1, x0 + bar_width - 1)
+        level = max(0.0, min(1.0, levels[bar]))
+        if ascii_mode:
+            fill_cells = round(level * usable)
+            for row_from_bottom in range(fill_cells):
+                y = height - 1 - row_from_bottom
+                ratio = (row_from_bottom + 0.5) / max(1, fill_cells)
+                glyph = "#" if ratio >= 0.7 else "+" if ratio >= 0.3 else ":"
+                for x in range(x0, x1 + 1):
+                    grid[y * width + x] = glyph
+            top_y = height - fill_cells if fill_cells else height
+        else:
+            half_height = round(level * usable * 2.0)
+            full_cells = half_height // 2
+            partial = half_height % 2
+            for row_from_bottom in range(full_cells):
+                y = height - 1 - row_from_bottom
+                ratio = (row_from_bottom + 0.5) / max(1.0, half_height / 2.0)
+                glyph = "█" if ratio >= 0.68 else "▓" if ratio >= 0.34 else "▒"
+                for x in range(x0, x1 + 1):
+                    grid[y * width + x] = glyph
+            top_y = height - full_cells - (1 if partial else 0)
+            if partial and top_y >= 0:
+                for x in range(x0, x1 + 1):
+                    grid[top_y * width + x] = half_glyph
+
+        if peaks[bar] > levels[bar] + 0.035 and usable > 0:
+            cap_y = height - 1 - round(peaks[bar] * usable)
+            if 0 <= cap_y < top_y:
+                for x in range(x0, x1 + 1):
+                    grid[cap_y * width + x] = cap_glyph
+
+    return AsciiFrame(width, height, "".join(grid))
 
 
 def _render_radial(
@@ -494,48 +512,39 @@ def _render_waterfall(
     width: int,
     height: int,
     gain: float,
-    trail_count: int,
     trail_decay: float,
     decode_table: str,
 ) -> AsciiFrame:
-    """Скользящая спектрограмма: время по вертикали, частота по ширине."""
+    """Дискретная спектрограмма: полосы частот падают сверху вниз."""
     field = bytearray(width * height)
-    age_limit = min(HISTORY_ROWS, max(1, trail_count + 1))
-    max_age = age_limit - 1
-    if width <= 1:
-        x_taps = [(0, 0, 0.0)]
-    else:
-        x_taps = []
-        for x in range(width):
-            position = x * (SPECTRUM_BANDS - 1) / (width - 1)
-            low = int(position)
-            high = min(low + 1, SPECTRUM_BANDS - 1)
-            x_taps.append((low, high, position - low))
-    fade_strength = 0.55 + 0.3 * max(0.0, min(1.0, trail_decay))
+    col_count = min(SPECTRUM_BANDS, max(1, (width + 2) // 4))
+    columns: list[tuple[int, int]] = []
+    for col in range(col_count):
+        start = col * width // col_count
+        end = (col + 1) * width // col_count
+        slot_width = max(1, end - start)
+        bar_width = max(1, int(slot_width * 0.78))
+        columns.append((start, min(width - 1, start + bar_width - 1)))
+    resampled = [_resample_bands(row, col_count) for row in spectrum_rows]
+    fade_strength = 0.45 + 0.3 * max(0.0, min(1.0, trail_decay))
+    max_age = HISTORY_ROWS - 1
 
     for y in range(height):
         age_position = (height - 1 - y) / (height - 1) * max_age if height > 1 else 0.0
-        age0 = int(age_position)
-        age1 = min(age0 + 1, max_age)
-        age_fraction = age_position - age0
-        row0 = spectrum_rows[age0]
-        row1 = spectrum_rows[age1]
-        if age_fraction <= 0.0:
-            blended = row0
-        else:
-            blended = [
-                row0[band] * (1.0 - age_fraction) + row1[band] * age_fraction
-                for band in range(SPECTRUM_BANDS)
-            ]
+        age = min(max_age, round(age_position))
+        values = resampled[age]
         age_norm = age_position / max_age if max_age else 0.0
         fade = max(0.35, 1.0 - age_norm * fade_strength)
         factor = gain * fade
-        scaled = [min(1.0, max(0.0, value * factor)) for value in blended]
         offset = y * width
-        for x, (low, high, fraction) in enumerate(x_taps):
-            value = scaled[low] * (1.0 - fraction) + scaled[high] * fraction
-            if value > 0.015:
-                field[offset + x] = _WATERFALL_CURVE[int(value * 255.0)]
+        for col, (x0, x1) in enumerate(columns):
+            value = min(1.0, max(0.0, values[col] * factor))
+            value = max(0.0, (value - 0.14) / 0.86)
+            if value <= 0.0:
+                continue
+            level = _WATERFALL_CURVE[int(value * 255.0)]
+            for x in range(x0, x1 + 1):
+                field[offset + x] = level
 
     data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
     return AsciiFrame(width, height, data)
@@ -608,18 +617,14 @@ def render_frame(
     if style != "wave":
         spectrum_rows = _normalize_spectrum(spectrum, rows)
         if style == "bars":
-            return _render_bars(
-                spectrum_rows, width, height, gain, trail_count, decay, decode_table
-            )
+            return _render_bars(spectrum_rows, width, height, gain, trail_count, decay, charset)
         if style == "radial":
             return _render_radial(
                 spectrum_rows, width, height, gain, trail_count, decay, decode_table
             )
         if style == "dots":
             return _render_dots(spectrum_rows, width, height, gain, trail_count, decay, charset)
-        return _render_waterfall(
-            spectrum_rows, width, height, gain, trail_count, decay, decode_table
-        )
+        return _render_waterfall(spectrum_rows, width, height, gain, decay, decode_table)
 
     taps = _x_taps(width)
     field = bytearray(width * height)
