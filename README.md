@@ -16,15 +16,17 @@ interface — the whole screen is dedicated to the visualization.
 
 ## Features
 
-- Five styles: `wave` — the classic PSP wave, `bars` — spectrum bars with
-  smooth decay and falling peaks, `radial` — a symmetric radial spectrum,
-  `dots` — a dot-matrix spectrum with history sparks, `waterfall` — a
-  scrolling time-frequency spectrogram.
+- Five styles: `wave` — the classic PSP wave, `bars` — a clean spectrum
+  equalizer with smooth tops and falling peak caps, `radial` — a symmetric
+  filled polar spectrum with a guide ring, `dots` — a LED-style dot-matrix
+  spectrum with falling peaks, `waterfall` — a scrolling dot-matrix
+  time-frequency spectrogram.
 - A 32-row history: the number of trails and their decay speed are configurable.
 - Sensitivity, smoothing, FPS and line thickness.
 - Automatic hue cycle, fixed color, HEX/RGB or a hue; vertical and horizontal
   gradients.
-- Density blocks `░▒▓█` or strict ASCII.
+- Density blocks `░▒▓█` (plus `▁▂▃▄▅▆▇▀▄▔` for bars and smooth edges, and
+  `·•●` for the dot styles) or strict ASCII.
 - Settings persist between runs.
 - Terminal resize handling, clean exit and screen restoration.
 

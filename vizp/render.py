@@ -2,8 +2,9 @@
 
 Кадр — чистая перерисовка из истории: текущая линия и заданное число следов,
 от старых к новым. Стили ``wave``, ``bars``, ``radial``, ``dots`` и
-``waterfall`` используют одну историю 32×50. По умолчанию используются блоки
-разной плотности (░▒▓█), для строгого ASCII есть режим ``charset="ascii"``.
+``waterfall`` рисуют по истории; спектральные дополнительно используют снимок
+спектра 32×32. По умолчанию применяются блоки и точечные символы разной
+плотности, для строгого ASCII есть режим ``charset="ascii"``.
 Вывод в терминал — только изменившиеся участки строк.
 """
 
@@ -27,6 +28,7 @@ HUE_DEG_PER_SEC = 5.1
 # блоки дают более «квадратную» и плотную картинку.
 ASCII_RAMP = " .:-=+*#%@"
 BLOCK_RAMP = " ░▒▓█"
+_LOWER_BLOCK_RAMP = " ▁▂▃▄▅▆▇█"
 CHARSETS = {"ascii": ASCII_RAMP, "blocks": BLOCK_RAMP}
 DEFAULT_CHARSET = "blocks"
 RAMP = ASCII_RAMP  # историческое имя для ASCII-режима
@@ -360,68 +362,143 @@ def _render_bars(
     trail_decay: float,
     charset: str,
 ) -> AsciiFrame:
-    """Спектральные столбцы: плавный верх, спад и падающие пики."""
-    bar_count = min(24, max(1, width // 3))
+    """Ровный спектральный эквалайзер с плавными верхушками и падающими пиками."""
+    bar_count = min(SPECTRUM_BANDS, max(1, width // 5))
     levels, peaks, _ = _spectrum_envelope(spectrum_rows, bar_count, gain, trail_count, trail_decay)
     grid = [" "] * (width * height)
-    usable = max(0, height - 2)
-    ascii_mode = charset == "ascii"
-    cap_glyph = "*" if ascii_mode else "▔"
-    half_glyph = "▄" if not ascii_mode else "-"
 
-    for bar in range(bar_count):
-        start = bar * width // bar_count
-        end = (bar + 1) * width // bar_count
-        slot_width = max(1, end - start)
-        bar_width = max(1, int(slot_width * 0.62))
-        x0 = start + (slot_width - bar_width) // 2
-        x1 = min(width - 1, x0 + bar_width - 1)
-        level = max(0.0, min(1.0, levels[bar]))
+    slot_width = width // bar_count
+    if slot_width <= 1:
+        bar_width = 1
+        gap = 0
+    else:
+        bar_width = 3 if slot_width >= 4 else slot_width - 1
+        gap = slot_width - bar_width
+    content_width = bar_count * bar_width + (bar_count - 1) * gap
+    left = max(0, (width - content_width) // 2)
+    ascii_mode = charset == "ascii"
+
+    for index in range(bar_count):
+        x0 = left + index * (bar_width + gap)
+        if x0 >= width:
+            continue
+        x1 = min(width, x0 + bar_width)
+        level = max(0.0, min(1.0, levels[index]))
+        peak = max(0.0, min(1.0, peaks[index]))
+
         if ascii_mode:
-            fill_cells = round(level * usable)
-            for row_from_bottom in range(fill_cells):
+            cells = round(level * height)
+            top_row = height - cells
+            for row_from_bottom in range(cells):
                 y = height - 1 - row_from_bottom
-                ratio = (row_from_bottom + 0.5) / max(1, fill_cells)
-                if ratio >= 0.8:
-                    glyph = "#"
-                elif ratio >= 0.45:
-                    glyph = "+"
-                elif ratio >= 0.18:
-                    glyph = ":"
-                else:
-                    glyph = "."
-                for x in range(x0, x1 + 1):
-                    grid[y * width + x] = glyph
-            top_y = height - fill_cells if fill_cells else height
+                for x in range(x0, x1):
+                    grid[y * width + x] = "#"
         else:
-            half_height = round(level * usable * 2.0)
-            full_cells = half_height // 2
-            partial = half_height % 2
+            units = round(level * height * 8.0)
+            full_cells, remainder = divmod(units, 8)
             for row_from_bottom in range(full_cells):
                 y = height - 1 - row_from_bottom
-                ratio = (row_from_bottom + 0.5) / max(1.0, half_height / 2.0)
-                if ratio >= 0.8:
-                    glyph = "█"
-                elif ratio >= 0.45:
-                    glyph = "▓"
-                elif ratio >= 0.18:
-                    glyph = "▒"
-                else:
-                    glyph = "░"
-                for x in range(x0, x1 + 1):
+                for x in range(x0, x1):
+                    grid[y * width + x] = "█"
+            top_row = height - full_cells
+            if remainder and top_row > 0:
+                glyph = _LOWER_BLOCK_RAMP[remainder]
+                y = top_row - 1
+                for x in range(x0, x1):
                     grid[y * width + x] = glyph
-            top_y = height - full_cells - (1 if partial else 0)
-            if partial and top_y >= 0:
-                for x in range(x0, x1 + 1):
-                    grid[top_y * width + x] = half_glyph
+                top_row = y
 
-        if peaks[bar] > levels[bar] + 0.035 and usable > 0:
-            cap_y = height - 1 - round(peaks[bar] * usable)
-            if 0 <= cap_y < top_y:
-                for x in range(x0, x1 + 1):
-                    grid[cap_y * width + x] = cap_glyph
+        if peak > level + 0.035:
+            if ascii_mode:
+                peak_row = height - math.ceil(peak * height)
+            else:
+                peak_units = round(peak * height * 8.0)
+                peak_row = height - (peak_units + 7) // 8
+            if 0 <= peak_row < top_row:
+                cap = "*" if ascii_mode else "▔"
+                for x in range(x0, x1):
+                    grid[peak_row * width + x] = cap
 
     return AsciiFrame(width, height, "".join(grid))
+
+
+_RADIAL_BANDS = 16
+_RADIAL_SAMPLE = tuple[int, int, float, float]  # low, high, fraction, threshold
+_RADIAL_CELL = tuple[_RADIAL_SAMPLE | None, _RADIAL_SAMPLE | None, bool]
+_RADIAL_CACHE: dict[tuple[int, int], list[list[_RADIAL_CELL]]] = {}
+
+
+def _radial_geometry(width: int, height: int) -> list[list[_RADIAL_CELL]]:
+    """Кэширует полярную геометрию кадра: две полуячейки и rim-кольцо."""
+    key = (width, height)
+    cached = _RADIAL_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    tau = 2.0 * math.pi
+    radius = max(0.25, min(height * 0.46, width * 0.23))
+    base = radius * 0.20
+    outer = radius * 0.88
+    rim = radius * 0.96
+    denominator = outer - base
+    center_x = width * 0.25
+    center_y = height * 0.5
+    ring_cells: set[tuple[int, int]] = set()
+    if width > 2 and height > 2:
+        center_col = (width - 1) / 2.0
+        center_row = (height - 1) / 2.0
+        radius_cols = max(1.0, rim * 2.0)
+        radius_rows = max(1.0, rim)
+        steps = max(64, round(12.0 * max(radius_cols, radius_rows)))
+        for step in range(steps):
+            angle = tau * step / steps
+            ring_x = round(center_col + math.cos(angle) * radius_cols)
+            ring_y = round(center_row + math.sin(angle) * radius_rows)
+            for point_x, point_y in (
+                (ring_x, ring_y),
+                (width - 1 - ring_x, ring_y),
+                (ring_x, height - 1 - ring_y),
+                (width - 1 - ring_x, height - 1 - ring_y),
+            ):
+                if 0 <= point_x < width and 0 <= point_y < height:
+                    ring_cells.add((point_x, point_y))
+    geometry: list[list[_RADIAL_CELL]] = []
+
+    for y in range(height):
+        row: list[_RADIAL_CELL] = []
+        for x in range(width):
+            cell_center_x = (x + 0.5) * 0.5 - center_x
+            ring = (x, y) in ring_cells
+            samples: list[_RADIAL_SAMPLE | None] = []
+            for sub in (0, 1):
+                px = cell_center_x
+                py = y + 0.25 + 0.5 * sub - center_y
+                r = math.hypot(px, py)
+                if r > outer:
+                    samples.append(None)
+                    continue
+                theta = (math.atan2(px, -py) + tau) % tau
+                t = theta / tau
+                u = (t * 2.0) % 1.0
+                factor = 1.0 - abs(2.0 * u - 1.0)
+                position = factor * (_RADIAL_BANDS - 1)
+                if position >= _RADIAL_BANDS - 1:
+                    low = high = _RADIAL_BANDS - 1
+                    fraction = 0.0
+                else:
+                    low = int(position)
+                    high = low + 1
+                    fraction = position - low
+                    fraction = fraction * fraction * (3.0 - 2.0 * fraction)
+                threshold = (r - base) / denominator
+                samples.append((low, high, fraction, max(0.0, threshold)))
+            row.append((samples[0], samples[1], ring))
+        geometry.append(row)
+
+    if len(_RADIAL_CACHE) > 16:
+        _RADIAL_CACHE.clear()
+    _RADIAL_CACHE[key] = geometry
+    return geometry
 
 
 def _render_radial(
@@ -431,69 +508,46 @@ def _render_radial(
     gain: float,
     trail_count: int,
     trail_decay: float,
-    decode_table: str,
+    charset: str,
 ) -> AsciiFrame:
-    """Симметричное полярное кольцо спектра с плавными переходами."""
-    band_count = 16
-    levels, _, _ = _spectrum_envelope(spectrum_rows, band_count, gain, trail_count, trail_decay)
-    field = bytearray(width * height)
-    center_x = (width - 1) / 2.0
-    center_y = (height - 1) / 2.0
-    radius_y = max(1.0, min((height - 1) * 0.42, (width - 1) * 0.21))
-    inner = radius_y * 0.20
-    base_radius = radius_y * 0.42
-    outer = radius_y * 0.96
-    tau = 2.0 * math.pi
+    """Симметричный полярный спектр: плавная залитая форма и тусклое кольцо."""
+    levels, _, _ = _spectrum_envelope(spectrum_rows, _RADIAL_BANDS, gain, trail_count, trail_decay)
+    mapped = [max(0.0, min(1.0, (level - 0.03) / 0.97)) ** 0.78 for level in levels]
+    ascii_mode = charset == "ascii"
+    geometry = _radial_geometry(width, height)
+    grid: list[str] = []
 
-    def draw_ring(radius: float, value: int, segments: int = 96) -> None:
-        points: list[tuple[int, int]] = []
-        for index in range(segments):
-            angle = tau * index / segments
-            points.append(
-                (
-                    round(center_x + math.cos(angle) * radius * 2.0),
-                    round(center_y + math.sin(angle) * radius),
-                )
-            )
-        for index in range(segments):
-            x0, y0 = points[index]
-            x1, y1 = points[(index + 1) % segments]
-            _draw_line(field, width, height, x0, y0, x1, y1, value)
+    for row_cells in geometry:
+        chars: list[str] = []
+        for top_sample, bottom_sample, ring in row_cells:
+            top = False
+            bottom = False
+            if top_sample is not None:
+                low, high, fraction, threshold = top_sample
+                top = mapped[low] + (mapped[high] - mapped[low]) * fraction >= threshold
+            if bottom_sample is not None:
+                low, high, fraction, threshold = bottom_sample
+                bottom = mapped[low] + (mapped[high] - mapped[low]) * fraction >= threshold
+            if ascii_mode:
+                if top or bottom:
+                    chars.append("#")
+                elif ring:
+                    chars.append(".")
+                else:
+                    chars.append(" ")
+            elif top and bottom:
+                chars.append("█")
+            elif top:
+                chars.append("▀")
+            elif bottom:
+                chars.append("▄")
+            elif ring:
+                chars.append("░")
+            else:
+                chars.append(" ")
+        grid.append("".join(chars))
 
-    draw_ring(outer, 32)
-    draw_ring(inner, 24)
-
-    def level_at(position: float) -> float:
-        clamped = max(0.0, min(float(band_count - 1), position))
-        low = int(clamped)
-        high = min(low + 1, band_count - 1)
-        fraction = clamped - low
-        fraction = fraction * fraction * (3.0 - 2.0 * fraction)
-        return levels[low] * (1.0 - fraction) + levels[high] * fraction
-
-    segments = 192
-    points = []
-    for index in range(segments):
-        fraction = index / segments
-        position = fraction * 2.0 * band_count
-        if position >= band_count:
-            position = 2.0 * band_count - 1.0 - position
-        level = level_at(position)
-        radius = base_radius + level * (outer - base_radius)
-        angle = -math.pi / 2.0 + fraction * tau
-        points.append(
-            (
-                round(center_x + math.cos(angle) * radius * 2.0),
-                round(center_y + math.sin(angle) * radius),
-            )
-        )
-    for index in range(segments):
-        x0, y0 = points[index]
-        x1, y1 = points[(index + 1) % segments]
-        _draw_line(field, width, height, x0, y0, x1, y1, 255)
-
-    data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
-    return AsciiFrame(width, height, data)
+    return AsciiFrame(width, height, "".join(grid))
 
 
 def _render_dots(
@@ -505,45 +559,33 @@ def _render_dots(
     trail_decay: float,
     charset: str,
 ) -> AsciiFrame:
-    """Точечная матрица спектра с искрами истории."""
-    col_count = min(SPECTRUM_BANDS, max(1, (width + 2) // 4))
-    levels, peaks, resampled = _spectrum_envelope(
-        spectrum_rows, col_count, gain, trail_count, trail_decay
-    )
+    """Точечная LED-матрица: ровные столбцы и падающие пики."""
+    dot_cols = max(1, min(80, (width + 1) // 2))
+    levels, peaks, _ = _spectrum_envelope(spectrum_rows, dot_cols, gain, trail_count, trail_decay)
     grid = [" "] * (width * height)
     ascii_mode = charset == "ascii"
-    current = "*" if ascii_mode else "●"
-    peak_glyph = "+" if ascii_mode else "•"
-    trail = "." if ascii_mode else "·"
-    baseline = height - 1
-    usable = max(1, height - 1)
+    dot = "*" if ascii_mode else "•"
+    peak_dot = "#" if ascii_mode else "●"
+    span = (dot_cols - 1) * 2 + 1
+    left = max(0, (width - span) // 2)
 
-    for col in range(col_count):
-        x = (width - 1) // 2 if col_count == 1 else round(col * (width - 1) / (col_count - 1))
-        top_y = baseline - round(levels[col] * usable)
-        if levels[col] > 0.02:
-            for y in range(baseline, top_y, -2):
+    for col in range(dot_cols):
+        x = left + col * 2
+        if x >= width:
+            break
+        level = max(0.0, min(1.0, (levels[col] - 0.02) / 0.98))
+        peak = max(0.0, min(1.0, (peaks[col] - 0.02) / 0.98))
+        dots = round(level * height)
+        for row_from_bottom in range(dots):
+            y = height - 1 - row_from_bottom
+            grid[y * width + x] = dot
+        if peak > level + 0.035:
+            peak_dots = round(peak * height)
+            if peak_dots > dots:
+                y = height - peak_dots
                 if 0 <= y < height:
-                    grid[y * width + x] = trail
-            if 0 <= top_y < height:
-                grid[top_y * width + x] = current
-        if peaks[col] > levels[col] + 0.05:
-            peak_y = baseline - round(peaks[col] * usable)
-            if 0 <= peak_y < height:
-                grid[peak_y * width + x] = peak_glyph
-        for age in range(1, min(trail_count, 4) + 1):
-            value = min(1.0, resampled[age][col] * gain)
-            if value <= levels[col] + 0.06:
-                continue
-            y = baseline - round(value * usable)
-            if 0 <= y < height and grid[y * width + x] == " ":
-                grid[y * width + x] = trail
+                    grid[y * width + x] = peak_dot
 
-    if height > 0:
-        for x in range(0, width, 2):
-            index = baseline * width + x
-            if grid[index] == " ":
-                grid[index] = trail
     return AsciiFrame(width, height, "".join(grid))
 
 
@@ -553,41 +595,74 @@ def _render_waterfall(
     height: int,
     gain: float,
     trail_decay: float,
-    decode_table: str,
+    charset: str,
 ) -> AsciiFrame:
-    """Дискретная спектрограмма: полосы частот падают сверху вниз."""
-    field = bytearray(width * height)
-    col_count = min(SPECTRUM_BANDS, max(1, (width + 2) // 4))
-    columns: list[tuple[int, int]] = []
-    for col in range(col_count):
-        start = col * width // col_count
-        end = (col + 1) * width // col_count
-        slot_width = max(1, end - start)
-        bar_width = max(1, int(slot_width * 0.78))
-        columns.append((start, min(width - 1, start + bar_width - 1)))
-    resampled = [_resample_bands(row, col_count) for row in spectrum_rows]
-    fade_strength = 0.45 + 0.3 * max(0.0, min(1.0, trail_decay))
-    max_age = HISTORY_ROWS - 1
+    """Точечная спектрограмма: время по X, частота по Y, точки разной плотности."""
+    prepared = [_smooth_bands(_smooth_bands(list(row))) for row in spectrum_rows[:HISTORY_ROWS]]
+    while len(prepared) < HISTORY_ROWS:
+        prepared.append([0.0] * SPECTRUM_BANDS)
+    timed: list[list[float]] = []
+    for age in range(HISTORY_ROWS):
+        previous = prepared[max(0, age - 1)]
+        current = prepared[age]
+        following = prepared[min(HISTORY_ROWS - 1, age + 1)]
+        timed.append(
+            [
+                0.25 * previous[band] + 0.5 * current[band] + 0.25 * following[band]
+                for band in range(SPECTRUM_BANDS)
+            ]
+        )
 
-    for y in range(height):
-        age_position = (height - 1 - y) / (height - 1) * max_age if height > 1 else 0.0
-        age = min(max_age, round(age_position))
-        values = resampled[age]
+    dot_cols = max(1, (width + 1) // 2)
+    span = (dot_cols - 1) * 2 + 1
+    left = max(0, (width - span) // 2)
+    ramp = " .:*" if charset == "ascii" else " ·•●"
+    max_age = HISTORY_ROWS - 1
+    fade_strength = 0.35 + 0.35 * max(0.0, min(1.0, trail_decay))
+    age_taps: list[tuple[int, int, float, float]] = []
+    for col in range(dot_cols):
+        age_position = (1.0 - col / (dot_cols - 1)) * max_age if dot_cols > 1 else 0.0
+        low = int(age_position)
+        fraction = age_position - low
+        high = min(max_age, low + 1)
         age_norm = age_position / max_age if max_age else 0.0
         fade = max(0.35, 1.0 - age_norm * fade_strength)
-        factor = gain * fade
-        offset = y * width
-        for col, (x0, x1) in enumerate(columns):
-            value = min(1.0, max(0.0, values[col] * factor))
-            value = max(0.0, (value - 0.14) / 0.86)
+        age_taps.append((low, high, fraction, fade))
+
+    band_taps: list[tuple[int, int, float]] = []
+    for y in range(height):
+        if height > 1:
+            band_position = (height - 1 - y) / (height - 1) * (SPECTRUM_BANDS - 1)
+        else:
+            band_position = (SPECTRUM_BANDS - 1) * 0.5
+        low = int(band_position)
+        high = min(SPECTRUM_BANDS - 1, low + 1)
+        band_taps.append((low, high, band_position - low))
+
+    grid = [" "] * (width * height)
+    for col, (age_low, age_high, age_fraction, fade) in enumerate(age_taps):
+        x = left + col * 2
+        if x >= width:
+            break
+        row_low = timed[age_low]
+        row_high = timed[age_high]
+        for y, (band_low, band_high, band_fraction) in enumerate(band_taps):
+            value_low = row_low[band_low] + (row_low[band_high] - row_low[band_low]) * band_fraction
+            value_high = (
+                row_high[band_low] + (row_high[band_high] - row_high[band_low]) * band_fraction
+            )
+            value = (value_low + (value_high - value_low) * age_fraction) * gain * fade
             if value <= 0.0:
                 continue
-            level = _WATERFALL_CURVE[int(value * 255.0)]
-            for x in range(x0, x1 + 1):
-                field[offset + x] = level
+            value = max(0.0, min(1.0, (value - 0.16) / 0.84))
+            if value <= 0.0:
+                continue
+            value = value**0.8
+            index = int(value * 3.0 + 0.55)
+            if index > 0:
+                grid[y * width + x] = ramp[index]
 
-    data = codecs.charmap_decode(bytes(field), "strict", decode_table)[0]
-    return AsciiFrame(width, height, data)
+    return AsciiFrame(width, height, "".join(grid))
 
 
 def render_frame(
@@ -659,12 +734,10 @@ def render_frame(
         if style == "bars":
             return _render_bars(spectrum_rows, width, height, gain, trail_count, decay, charset)
         if style == "radial":
-            return _render_radial(
-                spectrum_rows, width, height, gain, trail_count, decay, decode_table
-            )
+            return _render_radial(spectrum_rows, width, height, gain, trail_count, decay, charset)
         if style == "dots":
             return _render_dots(spectrum_rows, width, height, gain, trail_count, decay, charset)
-        return _render_waterfall(spectrum_rows, width, height, gain, decay, decode_table)
+        return _render_waterfall(spectrum_rows, width, height, gain, decay, charset)
 
     taps = _x_taps(width)
     field = bytearray(width * height)

@@ -211,6 +211,74 @@ def test_unknown_visual_style_is_rejected() -> None:
         render_frame(history_with(0, signal()), 40, 12, style="spectrum")
 
 
+def varied_spectrum() -> list[tuple[float, ...]]:
+    return [
+        tuple(
+            max(0.0, min(1.0, 0.55 + 0.35 * math.sin((band + age * 2) / 3.0))) for band in range(32)
+        )
+        for age in range(HISTORY_ROWS)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("style", "allowed", "required"),
+    [
+        ("bars", set(" ▁▂▃▄▅▆▇█▔"), "█"),
+        ("radial", set(" ░▀▄█"), "█"),
+        ("dots", set(" •●"), "•"),
+        ("waterfall", set(" ·•●"), "·"),
+    ],
+)
+def test_spectral_block_styles_render_expected_glyphs(
+    style: str, allowed: set[str], required: str
+) -> None:
+    frame = render_frame(
+        [zeros() for _ in range(HISTORY_ROWS)],
+        80,
+        24,
+        charset="blocks",
+        style=style,
+        spectrum=varied_spectrum(),
+    )
+    assert set(frame.data) <= allowed
+    assert required in frame.data
+
+
+@pytest.mark.parametrize("style", [style for style in VISUAL_STYLES if style != "wave"])
+def test_spectral_styles_render_tiny_terminals(style: str) -> None:
+    for width, height in ((1, 1), (2, 2), (3, 1), (1, 8), (5, 4)):
+        for charset in ("blocks", "ascii"):
+            frame = render_frame(
+                [zeros() for _ in range(HISTORY_ROWS)],
+                width,
+                height,
+                charset=charset,
+                style=style,
+            )
+            assert len(frame.data) == width * height
+
+
+def test_waterfall_uses_older_spectrum_history() -> None:
+    spectrum = [tuple(0.8 if band < 16 else 0.0 for band in range(32)) for _ in range(HISTORY_ROWS)]
+    changed = list(spectrum)
+    changed[-1] = tuple(0.0 for _ in range(32))
+    current = render_frame(
+        [zeros() for _ in range(HISTORY_ROWS)],
+        80,
+        24,
+        style="waterfall",
+        spectrum=spectrum,
+    )
+    older = render_frame(
+        [zeros() for _ in range(HISTORY_ROWS)],
+        80,
+        24,
+        style="waterfall",
+        spectrum=changed,
+    )
+    assert current.data != older.data
+
+
 def test_history_is_attenuated() -> None:
     current = render_frame(history_with(0, signal(0.9)), 80, 30, charset="ascii")
     middle = render_frame(history_with(16, signal(0.9)), 80, 30, charset="ascii")

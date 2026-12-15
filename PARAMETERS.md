@@ -421,7 +421,7 @@ vizp --benchmark --seconds 60
 
 ## 11. Проверки
 
-- `pytest`: 196 headless-тестов.
+- `pytest`: 205 headless-тестов.
 - `ruff check` и `ruff format --check` без ошибок.
 - `python -m compileall` без ошибок.
 - Все восемь примеров команд из задания запущены в PTY с поддельным
@@ -429,7 +429,7 @@ vizp --benchmark --seconds 60
 - Бенчмарк с новыми параметрами (`--sensitivity 6 --smooth 0.5
   --trail-decay 0.7 --trail 24 --color cyan`): 144.00 FPS, память +1.00 МБ.
 - `--line thin` на 160×48: 144.00 FPS, рендер в пределах бюджета.
-- Все пять стилей на 160×48 держат 144.00 FPS; самый тяжёлый — radial.
+- Все пять стилей на 160×48 держат 144.00 FPS; самый тяжёлый — waterfall.
 - Установщик проверен во временном префиксе, включая путь с пробелами;
   `.deb` и переносимый архив собраны и распакованы.
 - Градиенты `vertical`, `horizontal`, `horizontal-mirror`: 144.00 FPS
