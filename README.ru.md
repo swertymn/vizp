@@ -1,9 +1,9 @@
-<p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7_English-EN-lightgrey?style=for-the-badge" alt="English"></a>
-  <a href="README.ru.md"><img src="https://img.shields.io/badge/%F0%9F%87%B7%F0%9F%87%BA_%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-RU-blue?style=for-the-badge" alt="Русский"></a>
-  <a href="https://github.com/swertymn/vizp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/swertymn/vizp/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI"></a>
-  <a href="https://github.com/swertymn/vizp/releases/latest"><img src="https://img.shields.io/github/v/release/swertymn/vizp?style=for-the-badge&logo=github&logoColor=white" alt="Release"></a>
-</p>
+[English](README.md) · **Русский**
+
+[![Release](https://img.shields.io/github/v/release/swertymn/vizp?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/vizp/releases)
+[![CI](https://github.com/swertymn/vizp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/vizp/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 ![vizp demo](docs/demo.gif)
 
