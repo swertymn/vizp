@@ -47,8 +47,8 @@ Download the latest archive from
 install it:
 
 ```sh
-tar -xzf vizp-0.1.0-linux.tar.gz
-cd vizp-0.1.0
+tar -xzf vizp-0.2.0-linux.tar.gz
+cd vizp-0.2.0
 ./install.sh --install-deps
 vizp
 ```
@@ -75,12 +75,12 @@ dependencies may require `sudo`.
 
 ### Ubuntu/Debian: .deb
 
-Download `vizp_0.1.0_all.deb` from
+Download `vizp_0.2.0_all.deb` from
 [GitHub Releases](https://github.com/swertymn/vizp/releases/latest), or build
 release files with `./scripts/build-release.sh`.
 
 ```sh
-sudo apt install ./vizp_0.1.0_all.deb
+sudo apt install ./vizp_0.2.0_all.deb
 vizp
 ```
 

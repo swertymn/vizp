@@ -16,8 +16,8 @@ Python 3.10+ и инструменты PulseAudio/PipeWire (`parec` или `pw-r
 распакуйте:
 
 ```sh
-tar -xzf vizp-0.1.0-linux.tar.gz
-cd vizp-0.1.0
+tar -xzf vizp-0.2.0-linux.tar.gz
+cd vizp-0.2.0
 ./install.sh --install-deps
 vizp
 ```
@@ -103,7 +103,7 @@ sudo ./install.sh --prefix /usr/local --install-deps
 Обновление из нового архива:
 
 ```sh
-tar -xzf vizp-0.2.0.tar.gz
+tar -xzf vizp-0.2.0-linux.tar.gz
 cd vizp-0.2.0
 ./install.sh --update
 ```
@@ -194,14 +194,14 @@ sudo xbps-install python3 pulseaudio-utils
 
 ## Ubuntu/Debian: .deb
 
-Скачайте `vizp_0.1.0_all.deb` на странице
+Скачайте `vizp_0.2.0_all.deb` на странице
 [GitHub Releases](https://github.com/swertymn/vizp/releases/latest) или
 соберите его командой `./scripts/build-release.sh`.
 
 Системная установка:
 
 ```sh
-sudo apt install ./vizp_0.1.0_all.deb
+sudo apt install ./vizp_0.2.0_all.deb
 vizp
 ```
 
@@ -241,8 +241,8 @@ uv tool install .
 Появятся:
 
 ```text
-dist/vizp_0.1.0_all.deb
-dist/vizp-0.1.0-linux.tar.gz
+dist/vizp_0.2.0_all.deb
+dist/vizp-0.2.0-linux.tar.gz
 dist/SHA256SUMS
 ```
 
@@ -330,9 +330,9 @@ sudo apt update
 
 **Что можно передавать другим**
 
-* `vizp-0.1.0-linux.tar.gz` — установка на любой Linux-дистрибутив (сам `vizp`
+* `vizp-0.2.0-linux.tar.gz` — установка на любой Linux-дистрибутив (сам `vizp`
   ставится без root; зависимости — через `--install-deps` и `sudo` или
   вручную);
-* `vizp_0.1.0_all.deb` — системная установка на Ubuntu/Debian с `sudo`.
+* `vizp_0.2.0_all.deb` — системная установка на Ubuntu/Debian с `sudo`.
 
 `SHA256SUMS` стоит приложить для проверки целостности.
